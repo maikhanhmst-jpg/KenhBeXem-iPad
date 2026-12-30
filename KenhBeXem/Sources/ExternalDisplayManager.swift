@@ -85,7 +85,7 @@ final class ExternalDisplayManager {
     }
 
     func forwardEventToIPad(_ payload: [String: Any]) {
-        let block = {
+        let block: () -> Void = {
             self.ipadController?.dispatchTVEvent(payload)
         }
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
