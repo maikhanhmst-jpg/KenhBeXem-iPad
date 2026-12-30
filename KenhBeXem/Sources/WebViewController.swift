@@ -1,0 +1,290 @@
+import UIKit
+import WebKit
+
+/// Weak trampoline to prevent WKUserContentController from retaining WebViewController.
+private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
+    weak var delegate: WKScriptMessageHandler?
+
+    init(_ delegate: WKScriptMessageHandler) {
+        self.delegate = delegate
+    }
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) {
+        delegate?.userContentController(userContentController, didReceive: message)
+    }
+}
+
+final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    private var webView: WKWebView!
+    private var hasLoadedApp = false
+
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .all }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        setupAndLoadWebView()
+    }
+
+    deinit {
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "nativeBridge")
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    private func setupAndLoadWebView() {
+        let contentController = WKUserContentController()
+
+        // Inject native app flags into main frame before index.html scripts execute
+        let nativeFlagsScript = WKUserScript(
+            source: """
+            window.__KENH_BE_XEM_NATIVE__ = true;
+            window.__KENH_BE_XEM_APP_VERSION__ = '26';
+            """,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+        contentController.addUserScript(nativeFlagsScript)
+
+        // Layer 2 YouTube Ad Blocker injected into all frames (activates only on YouTube domains)
+        let ytAdBlockScript = WKUserScript(
+            source: YouTubeAdBlocker.adBlockUserScriptSource,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        )
+        contentController.addUserScript(ytAdBlockScript)
+
+        contentController.add(WeakScriptMessageHandler(self), name: "nativeBridge")
+
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        config.userContentController = contentController
+        config.allowsInlineMediaPlayback = true
+        config.allowsAirPlayForMediaPlayback = true
+        config.allowsPictureInPictureMediaPlayback = false
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.defaultWebpagePreferences.allowsContentJavaScript = true
+        config.defaultWebpagePreferences.preferredContentMode = .recommended
+
+        let wv = WKWebView(frame: view.bounds, configuration: config)
+        wv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        wv.navigationDelegate = self
+        wv.uiDelegate = self
+        wv.isOpaque = false
+        wv.backgroundColor = .black
+        wv.scrollView.backgroundColor = .black
+        wv.scrollView.bounces = false
+        wv.scrollView.alwaysBounceVertical = false
+        wv.scrollView.alwaysBounceHorizontal = false
+        wv.scrollView.contentInsetAdjustmentBehavior = .never
+        wv.allowsBackForwardNavigationGestures = false
+        wv.allowsLinkPreview = false
+
+        view.addSubview(wv)
+        self.webView = wv
+
+        // Compile Layer 1 WKContentRuleList and boot loopback server before initial load
+        let group = DispatchGroup()
+        var compiledRules: WKContentRuleList?
+        var serverURL: URL = LocalWebServer.shared.baseURL
+
+        group.enter()
+        YouTubeAdBlocker.compileRuleList { ruleList in
+            compiledRules = ruleList
+            group.leave()
+        }
+
+        group.enter()
+        LocalWebServer.shared.start { url in
+            serverURL = url
+            group.leave()
+        }
+
+        group.notify(queue: .main) { [weak self] in
+            guard let self = self else { return }
+            if let rules = compiledRules {
+                self.webView.configuration.userContentController.add(rules)
+            }
+            self.loadApp(url: serverURL)
+        }
+    }
+
+    private func loadApp(url: URL) {
+        hasLoadedApp = true
+        let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        webView.load(req)
+    }
+
+    // MARK: - Native JS Bridge
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) {
+        guard message.name == "nativeBridge",
+              let body = message.body as? [String: Any],
+              let action = body["action"] as? String else {
+            return
+        }
+
+        switch action {
+        case "exportBackup":
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v26-backup.json"
+            let content = (body["content"] as? String) ?? "{}"
+            exportBackupFile(filename: filename, content: content)
+
+        case "readClipboard":
+            let cbId = (body["callbackId"] as? String) ?? ""
+            let text = UIPasteboard.general.string ?? ""
+            deliverClipboard(callbackId: cbId, text: text)
+
+        case "setIdleTimer":
+            let disabled = (body["disabled"] as? Bool) ?? false
+            UIApplication.shared.isIdleTimerDisabled = disabled
+
+        default:
+            break
+        }
+    }
+
+    private func exportBackupFile(filename: String, content: String) {
+        let safeName = filename.replacingOccurrences(of: "/", with: "_")
+        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(safeName)
+        do {
+            try Data(content.utf8).write(to: tempURL, options: .atomic)
+            let activityVC = UIActivityViewController(activityItems: [tempURL], applicationActivities: nil)
+            if let popover = activityVC.popoverPresentationController {
+                popover.sourceView = view
+                popover.sourceRect = CGRect(
+                    x: view.bounds.midX,
+                    y: view.bounds.midY,
+                    width: 1,
+                    height: 1
+                )
+                popover.permittedArrowDirections = []
+            }
+            present(activityVC, animated: true)
+        } catch {
+            let alert = UIAlertController(
+                title: "Lỗi xuất sao lưu",
+                message: "Không thể tạo tệp sao lưu tạm trên iPad.",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "Đóng", style: .default))
+            present(alert, animated: true)
+        }
+    }
+
+    private func deliverClipboard(callbackId: String, text: String) {
+        guard let idJson = try? JSONSerialization.data(withJSONObject: [callbackId]),
+              let idStr = String(data: idJson, encoding: .utf8),
+              let txtJson = try? JSONSerialization.data(withJSONObject: [text]),
+              let txtStr = String(data: txtJson, encoding: .utf8) else {
+            return
+        }
+        let js = "if (window.__nativeClipboardCallback) { window.__nativeClipboardCallback((\(idStr))[0], (\(txtStr))[0]); }"
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    // MARK: - WKNavigationDelegate
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.cancel)
+            return
+        }
+
+        let scheme = (url.scheme ?? "").lowercased()
+        let host = (url.host ?? "").lowercased()
+
+        // Always allow internal schemes used for thumbnails/offline videos/blank frames
+        if scheme == "about" || scheme == "blob" || scheme == "data" {
+            decisionHandler(.allow)
+            return
+        }
+
+        // Main frame: stay strictly locked to our loopback app server so kids cannot leave the app
+        if navigationAction.targetFrame?.isMainFrame == true {
+            if host == "127.0.0.1" || host == "localhost" {
+                decisionHandler(.allow)
+            } else {
+                decisionHandler(.cancel)
+            }
+            return
+        }
+
+        // Subframes: block ad domains, allow YouTube embed & media hosts
+        for adFrag in YouTubeAdBlocker.blockedAdHostFragments {
+            if host.contains(adFrag) {
+                decisionHandler(.cancel)
+                return
+            }
+        }
+
+        let allowedSubframeSuffixes = [
+            "127.0.0.1",
+            "localhost",
+            "youtube.com",
+            "youtube-nocookie.com",
+            "youtu.be",
+            "googlevideo.com",
+            "ytimg.com",
+            "google.com",
+            "gstatic.com",
+            "ggpht.com"
+        ]
+        let isAllowed = allowedSubframeSuffixes.contains { host == $0 || host.hasSuffix(".\($0)") }
+        decisionHandler(isAllowed ? .allow : .cancel)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        LocalWebServer.shared.ensureRunning()
+        if hasLoadedApp {
+            loadApp(url: LocalWebServer.shared.baseURL)
+        }
+    }
+
+    // MARK: - WKUIDelegate
+
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        // Block all popups / target="_blank" links from YouTube iframes
+        return nil
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptAlertPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping () -> Void
+    ) {
+        let alert = UIAlertController(title: "Kênh Bé Xem", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+        present(alert, animated: true)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        runJavaScriptConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping (Bool) -> Void
+    ) {
+        let alert = UIAlertController(title: "Kênh Bé Xem", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Hủy", style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: "Đồng ý", style: .default) { _ in completionHandler(true) })
+        present(alert, animated: true)
+    }
+}
