@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Kênh Bé Xem — Màn hình Tivi (v27)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+      color: #FFFFFF;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ==================== 1. STANDBY SCREEN (ẢNH CHỜ TIVI HDMI) ==================== */
+    #tvStandby {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 48px;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(0, 180, 216, 0.30) 0%, transparent 44%),
+        radial-gradient(circle at 82% 76%, rgba(255, 140, 26, 0.22) 0%, transparent 46%),
+        radial-gradient(circle at 50% 0%, #1C5C7D 0%, #0F2438 68%, #081523 100%);
+      overflow: hidden;
+    }
+
+    .tv-orb {
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0.25;
+      filter: blur(2px);
+      animation: floatOrb 12s ease-in-out infinite;
+    }
+    .tv-orb.orb1 { width: 320px; height: 320px; left: -60px; bottom: -70px; background: radial-gradient(circle, #38BDF8, transparent 70%); }
+    .tv-orb.orb2 { width: 260px; height: 260px; right: -40px; top: -50px; background: radial-gradient(circle, #FF8C1A, transparent 70%); animation-delay: -5s; }
+
+    .tv-stars {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(2.5px 2.5px at 14% 26%, rgba(255,255,255,0.75), transparent),
+        radial-gradient(2px 2px at 28% 72%, rgba(255,255,255,0.55), transparent),
+        radial-gradient(3px 3px at 78% 22%, rgba(255,243,199,0.85), transparent),
+        radial-gradient(2px 2px at 88% 58%, rgba(255,255,255,0.6), transparent),
+        radial-gradient(2.5px 2.5px at 62% 82%, rgba(186,230,253,0.7), transparent),
+        radial-gradient(2px 2px at 42% 16%, rgba(255,255,255,0.65), transparent);
+      animation: twinkle 4.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes floatOrb {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(22px, -18px) scale(1.06); }
+    }
+
+    @keyframes twinkle {
+      0% { opacity: 0.45; }
+      100% { opacity: 0.95; }
+    }
+
+    @keyframes gentleBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+
+    .tv-standby-card {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      max-width: 820px;
+    }
+
+    .tv-emblem {
+      width: 176px;
+      height: 176px;
+      border-radius: 44px;
+      background: linear-gradient(135deg, #1B5A7A 0%, #2D84AE 100%);
+      border: 4px solid rgba(255, 255, 255, 0.36);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45), 0 0 0 14px rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: gentleBob 4.2s ease-in-out infinite;
+    }
+
+    .tv-emblem svg { width: 122px; height: 122px; }
+
+    .tv-hdmi-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 24px;
+      border-radius: 999px;
+      background: rgba(15, 157, 110, 0.25);
+      border: 2px solid rgba(52, 211, 153, 0.6);
+      color: #D1FAE5;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+    }
+
+    .tv-hdmi-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #34D399;
+      box-shadow: 0 0 14px #34D399;
+    }
+
+    .tv-title {
+      font-size: clamp(44px, 5vw, 68px);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      text-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .tv-sub {
+      font-size: clamp(22px, 2.2vw, 30px);
+      font-weight: 700;
+      color: rgba(242, 247, 251, 0.88);
+      line-height: 1.45;
+      max-width: 720px;
+    }
+
+    /* ==================== 2. FULLSCREEN VIDEO STAGE ==================== */
+    #tvPlayerStage {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #tvYtContainer,
+    #tvLocalContainer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #tvYtContainer iframe {
+      display: block !important;
+      width: 100% !important;
+      height: 100% !important;
+      border: 0 !important;
+      background: #000000 !important;
+      pointer-events: none !important;
+    }
+
+    #tvLocalVideo {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000000;
+    }
+
+    #tvErrorBox {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      background: rgba(15, 36, 56, 0.94);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      text-align: center;
+      padding: 40px;
+    }
+
+    /* ==================== 3. TIME-UP OVERLAY (GIỐNG TRÊN IPAD) ==================== */
+    #tvTimeUp {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: radial-gradient(circle at top, #184E69 0%, #0F2438 68%);
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 48px;
+    }
+
+    .tv-timeup-icon {
+      font-size: clamp(88px, 9vw, 130px);
+      margin-bottom: 18px;
+      filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.35));
+    }
+
+    .tv-timeup-title {
+      font-size: clamp(42px, 4.6vw, 64px);
+      font-weight: 900;
+      margin-bottom: 14px;
+    }
+
+    .tv-timeup-desc {
+      font-size: clamp(22px, 2.2vw, 30px);
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.88);
+      max-width: 720px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <!-- 1. Ảnh chờ khi cắm HDMI nhưng chưa phát video -->
+  <div id="tvStandby">
+    <div class="tv-orb orb1"></div>
+    <div class="tv-orb orb2"></div>
+    <div class="tv-stars"></div>
+    <div class="tv-standby-card">
+      <div class="tv-emblem" aria-hidden="true">
+        <svg viewBox="0 0 180 180">
+          <rect x="16" y="34" width="148" height="112" rx="28" fill="#F2F7FB" />
+          <polygon points="72,62 72,118 122,90" fill="#FF8C1A" />
+        </svg>
+      </div>
+      <div class="tv-hdmi-pill">
+        <span class="tv-hdmi-dot"></span>
+        <span>Đã kết nối Tivi qua HDMI</span>
+      </div>
+      <h1 class="tv-title">Kênh Bé Xem</h1>
+      <p class="tv-sub">Đang chờ video... Hãy chọn một video trên iPad để phát toàn màn hình trên Tivi nhé!</p>
+    </div>
+  </div>
+
+  <!-- 2. Sân khấu video toàn màn hình trên Tivi (chỉ video thuần, không sidebar, không nút) -->
+  <div id="tvPlayerStage" class="hidden">
+    <div id="tvYtContainer" class="hidden">
+      <div id="tvYtMount"></div>
+    </div>
+    <div id="tvLocalContainer" class="hidden">
+      <video id="tvLocalVideo" playsinline webkit-playsinline preload="auto"></video>
+    </div>
+    <div id="tvErrorBox" class="hidden">
+      <div style="font-size:74px;">📺</div>
+      <h2 style="font-size:36px; font-weight:900;">Không thể phát video này</h2>
+      <p id="tvErrorMsg" style="font-size:22px; opacity:0.88; max-width:680px; line-height:1.5;"></p>
+    </div>
+  </div>
+
+  <!-- 3. Màn hình hết giờ (đồng bộ với iPad) -->
+  <div id="tvTimeUp" class="hidden">
+    <div class="tv-timeup-icon">🌙</div>
+    <h2 class="tv-timeup-title">Hết giờ xem rồi!</h2>
+    <p class="tv-timeup-desc">Đã hết thời gian xem video hôm nay. Bé hãy nghỉ mắt và vui chơi nhé!</p>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const IDB_NAME = 'KenhBeXemLocalVideosDB';
+      const IDB_STORE = 'videos';
+      const LEGACY_IDB_NAME = 'KenhBeXemMediaDB';
+      const LEGACY_IDB_STORE = 'localVideos';
+
+      let ytApiReady = false;
+      let ytApiInjected = false;
+      let ytPlayer = null;
+      let ytPlayerReady = false;
+      let ytHostMode = 'nocookie';
+      let currentItem = null;
+      let pendingPlayCmd = null;
+      let activeLocalBlobUrl = null;
+      let isLooping = false;
+      let isMuted = false;
+      let isCaptionsOn = false;
+      let pollTimer = null;
+
+      function emit(payload) {
+        try {
+          if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tvBridge) {
+            window.webkit.messageHandlers.tvBridge.postMessage(payload);
+          }
+        } catch (e) {}
+      }
+
+      function showMode(mode) {
+        document.getElementById('tvStandby').classList.toggle('hidden', mode !== 'standby');
+        document.getElementById('tvPlayerStage').classList.toggle('hidden', mode !== 'player');
+        document.getElementById('tvTimeUp').classList.toggle('hidden', mode !== 'timeUp');
+      }
+
+      function showError(msg) {
+        document.getElementById('tvErrorMsg').textContent = msg || 'Video tạm thời không phát được.';
+        document.getElementById('tvErrorBox').classList.remove('hidden');
+        emit({ event: 'error', message: msg || 'Video tạm thời không phát được.' });
+      }
+
+      function hideError() {
+        document.getElementById('tvErrorBox').classList.add('hidden');
+      }
+
+      function openIdb(dbName, storeName) {
+        return new Promise(function (resolve, reject) {
+          if (!window.indexedDB) { reject(new Error('No IDB')); return; }
+          const req = window.indexedDB.open(dbName, 1);
+          req.onupgradeneeded = function (ev) {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains(storeName)) {
+              db.createObjectStore(storeName, { keyPath: storeName === LEGACY_IDB_STORE ? 'key' : 'id' });
+            }
+          };
+          req.onsuccess = function () { resolve(req.result); };
+          req.onerror = function () { reject(req.error || new Error('IDB error')); };
+        });
+      }
+
+      async function getLocalRecord(key) {
+        try {
+          const db = await openIdb(IDB_NAME, IDB_STORE);
+          const rec = await new Promise(function (resolve) {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const r = tx.objectStore(IDB_STORE).get(key);
+            r.onsuccess = function () { resolve(r.result || null); };
+            r.onerror = function () { resolve(null); };
+          });
+          db.close();
+          if (rec) return rec;
+        } catch (e) {}
+        try {
+          const db2 = await openIdb(LEGACY_IDB_NAME, LEGACY_IDB_STORE);
+          const rec2 = await new Promise(function (resolve) {
+            const tx = db2.transaction(LEGACY_IDB_STORE, 'readonly');
+            const r = tx.objectStore(LEGACY_IDB_STORE).get(key);
+            r.onsuccess = function () { resolve(r.result || null); };
+            r.onerror = function () { resolve(null); };
+          });
+          db2.close();
+          return rec2;
+        } catch (e) {}
+        return null;
+      }
+
+      function ensureYouTubeApiLoaded() {
+        if (window.YT && window.YT.Player) { ytApiReady = true; return; }
+        if (ytApiInjected) return;
+        ytApiInjected = true;
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.async = true;
+        tag.onerror = function () { ytApiInjected = false; };
+        document.head.appendChild(tag);
+      }
+
+      window.onYouTubeIframeAPIReady = function () {
+        ytApiReady = true;
+        if (pendingPlayCmd) {
+          const cmd = pendingPlayCmd;
+          pendingPlayCmd = null;
+          playYouTubeCommand(cmd);
+        }
+      };
+
+      function stopPolling() {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+
+      function startPolling() {
+        stopPolling();
+        pollTimer = setInterval(function () {
+          if (!currentItem) return;
+          if (currentItem.type === 'local') {
+            const v = document.getElementById('tvLocalVideo');
+            if (v) {
+              emit({
+                event: 'timeUpdate',
+                cur: isFinite(v.currentTime) ? v.currentTime : 0,
+                dur: isFinite(v.duration) ? v.duration : 0,
+                playing: !v.paused && !v.ended
+              });
+            }
+          } else if (ytPlayer && ytPlayerReady) {
+            try {
+              const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+              const dur = ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
+              const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+              emit({
+                event: 'timeUpdate',
+                cur: isFinite(cur) ? cur : 0,
+                dur: isFinite(dur) ? dur : 0,
+                playing: st === 1
+              });
+            } catch (e) {}
+          }
+        }, 500);
+      }
+
+      function destroyYt() {
+        ytPlayerReady = false;
+        if (ytPlayer) {
+          try { ytPlayer.destroy(); } catch (e) {}
+          ytPlayer = null;
+        }
+        const cont = document.getElementById('tvYtContainer');
+        if (cont) cont.innerHTML = '<div id="tvYtMount"></div>';
+      }
+
+      function releaseLocal() {
+        const v = document.getElementById('tvLocalVideo');
+        if (v) {
+          try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+        }
+        if (activeLocalBlobUrl) {
+          try { URL.revokeObjectURL(activeLocalBlobUrl); } catch (e) {}
+          activeLocalBlobUrl = null;
+        }
+      }
+
+      function applyCaptions() {
+        if (!ytPlayer || !ytPlayerReady) return;
+        try {
+          if (isCaptionsOn) {
+            if (ytPlayer.loadModule) ytPlayer.loadModule('captions');
+            if (ytPlayer.setOption) ytPlayer.setOption('captions', 'track', { languageCode: 'vi' });
+          } else {
+            if (ytPlayer.setOption) ytPlayer.setOption('captions', 'track', {});
+            if (ytPlayer.unloadModule) ytPlayer.unloadModule('captions');
+          }
+        } catch (e) {}
+      }
+
+      function playYouTubeCommand(cmd) {
+        const item = cmd.item;
+        if (!item) return;
+        if (!ytApiReady) {
+          pendingPlayCmd = cmd;
+          ensureYouTubeApiLoaded();
+          return;
+        }
+        destroyYt();
+        const startSec = Math.max(0, Math.floor(Number(cmd.startTime) || 0));
+        const playerVars = {
+          autoplay: 1,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          iv_load_policy: 3,
+          modestbranding: 1,
+          playsinline: 1,
+          rel: 0,
+          cc_load_policy: isCaptionsOn ? 1 : 0,
+          cc_lang_pref: 'vi',
+          origin: window.location.origin
+        };
+        if (startSec > 0 && item.type !== 'playlist') playerVars.start = startSec;
+
+        const cfg = {
+          host: ytHostMode === 'standard' ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com',
+          width: '100%',
+          height: '100%',
+          playerVars: playerVars,
+          events: {
+            onReady: function (ev) {
+              ytPlayerReady = true;
+              try {
+                if (isMuted) ev.target.mute();
+                else ev.target.unMute();
+                ev.target.playVideo();
+              } catch (e) {}
+              if (isCaptionsOn) applyCaptions();
+              startPolling();
+            },
+            onStateChange: function (ev) {
+              const st = ev.data;
+              let cur = 0, dur = 0;
+              try {
+                cur = ev.target.getCurrentTime ? ev.target.getCurrentTime() : 0;
+                dur = ev.target.getDuration ? ev.target.getDuration() : 0;
+              } catch (e) {}
+              if (st === 1) {
+                hideError();
+                applyCaptions();
+                emit({ event: 'state', state: 'playing', cur: cur, dur: dur });
+              } else if (st === 2) {
+                emit({ event: 'state', state: 'paused', cur: cur, dur: dur });
+              } else if (st === 3) {
+                hideError();
+                emit({ event: 'state', state: 'buffering', cur: cur, dur: dur });
+              } else if (st === 0) {
+                emit({ event: 'state', state: 'ended', cur: cur, dur: dur });
+              }
+            },
+            onError: function (ev) {
+              ytPlayerReady = false;
+              const code = ev ? ev.data : 0;
+              if ((code === 153 || code === 5) && ytHostMode === 'nocookie' && currentItem && currentItem.id === item.id) {
+                ytHostMode = 'standard';
+                playYouTubeCommand(cmd);
+                return;
+              }
+              let msg = 'Không thể tải video YouTube này trên Tivi (mã lỗi ' + code + ').';
+              if (code === 101 || code === 150 || code === 153) {
+                msg = 'Chủ kênh không cho phép phát video này bên ngoài ứng dụng YouTube (mã lỗi ' + code + ').';
+              } else if (code === 100) {
+                msg = 'Video này đã bị xóa hoặc chuyển sang Riêng tư.';
+              }
+              showError(msg);
+            }
+          }
+        };
+
+        if (item.type === 'playlist') {
+          cfg.playerVars.listType = 'playlist';
+          cfg.playerVars.list = item.ytId;
+        } else {
+          cfg.videoId = item.ytId;
+        }
+
+        try {
+          ytPlayer = new YT.Player('tvYtMount', cfg);
+        } catch (e) {
+          showError('Lỗi khởi tạo trình phát YouTube trên Tivi.');
+        }
+      }
+
+      function bindLocalVideo() {
+        const v = document.getElementById('tvLocalVideo');
+        if (!v || v.dataset.bound === '1') return;
+        v.dataset.bound = '1';
+        v.addEventListener('playing', function () {
+          hideError();
+          emit({ event: 'state', state: 'playing', cur: v.currentTime || 0, dur: v.duration || 0 });
+        });
+        v.addEventListener('pause', function () {
+          if (!v.ended && currentItem && currentItem.type === 'local') {
+            emit({ event: 'state', state: 'paused', cur: v.currentTime || 0, dur: v.duration || 0 });
+          }
+        });
+        v.addEventListener('ended', function () {
+          emit({ event: 'state', state: 'ended', cur: v.duration || 0, dur: v.duration || 0 });
+        });
+        v.addEventListener('error', function () {
+          if (currentItem && currentItem.type === 'local') {
+            showError('Không thể phát tệp video offline này trên Tivi.');
+          }
+        });
+      }
+
+      async function playLocalCommand(cmd) {
+        bindLocalVideo();
+        releaseLocal();
+        const item = cmd.item;
+        const rec = await getLocalRecord(item.mediaKey || item.id);
+        if (!currentItem || currentItem.id !== item.id) return;
+        const blob = rec && (rec.blob || rec.file);
+        if (!blob) {
+          showError('Không tìm thấy tệp video offline trong bộ nhớ iPad.');
+          return;
+        }
+        const v = document.getElementById('tvLocalVideo');
+        activeLocalBlobUrl = URL.createObjectURL(blob);
+        v.loop = isLooping;
+        v.muted = isMuted;
+        v.src = activeLocalBlobUrl;
+        const startSec = Math.max(0, Number(cmd.startTime) || 0);
+        if (startSec > 0) {
+          v.addEventListener('loadedmetadata', function onMeta() {
+            v.removeEventListener('loadedmetadata', onMeta);
+            try { if (isFinite(v.duration) && startSec < v.duration) v.currentTime = startSec; } catch (e) {}
+          });
+        }
+        v.load();
+        startPolling();
+        v.play().catch(function () {});
+      }
+
+      function stopAllPlayback() {
+        stopPolling();
+        pendingPlayCmd = null;
+        currentItem = null;
+        destroyYt();
+        releaseLocal();
+        hideError();
+      }
+
+      window.__handleTVCommand = function (cmd) {
+        if (!cmd || typeof cmd !== 'object') return;
+        const type = cmd.type;
+
+        if (type === 'timeUp') {
+          stopAllPlayback();
+          showMode('timeUp');
+          return;
+        }
+        if (type === 'clearTimeUp' || type === 'stop') {
+          stopAllPlayback();
+          showMode('standby');
+          return;
+        }
+        if (type === 'play' && cmd.item) {
+          stopPolling();
+          hideError();
+          currentItem = cmd.item;
+          isMuted = Boolean(cmd.isMuted);
+          isCaptionsOn = Boolean(cmd.isCaptionsOn);
+          isLooping = Boolean(cmd.isLooping);
+          showMode('player');
+          const ytCont = document.getElementById('tvYtContainer');
+          const locCont = document.getElementById('tvLocalContainer');
+          if (currentItem.type === 'local') {
+            destroyYt();
+            ytCont.classList.add('hidden');
+            locCont.classList.remove('hidden');
+            playLocalCommand(cmd);
+          } else {
+            releaseLocal();
+            locCont.classList.add('hidden');
+            ytCont.classList.remove('hidden');
+            playYouTubeCommand(cmd);
+          }
+          return;
+        }
+        if (type === 'pause') {
+          if (currentItem && currentItem.type === 'local') {
+            const v = document.getElementById('tvLocalVideo');
+            if (v) v.pause();
+          } else if (ytPlayer && ytPlayerReady && ytPlayer.pauseVideo) {
+            try { ytPlayer.pauseVideo(); } catch (e) {}
+          }
+          return;
+        }
+        if (type === 'resume') {
+          if (currentItem && currentItem.type === 'local') {
+            const v = document.getElementById('tvLocalVideo');
+            if (v) v.play().catch(function () {});
+          } else if (ytPlayer && ytPlayerReady && ytPlayer.playVideo) {
+            try { ytPlayer.playVideo(); } catch (e) {}
+          }
+          return;
+        }
+        if (type === 'seek') {
+          const t = Math.max(0, Number(cmd.time) || 0);
+          if (currentItem && currentItem.type === 'local') {
+            const v = document.getElementById('tvLocalVideo');
+            if (v && isFinite(v.duration)) v.currentTime = Math.min(v.duration, t);
+          } else if (ytPlayer && ytPlayerReady && ytPlayer.seekTo) {
+            try { ytPlayer.seekTo(t, true); } catch (e) {}
+          }
+          return;
+        }
+        if (type === 'setMute') {
+          isMuted = Boolean(cmd.muted);
+          if (currentItem && currentItem.type === 'local') {
+            const v = document.getElementById('tvLocalVideo');
+            if (v) v.muted = isMuted;
+          } else if (ytPlayer && ytPlayerReady) {
+            try { isMuted ? ytPlayer.mute() : ytPlayer.unMute(); } catch (e) {}
+          }
+          return;
+        }
+        if (type === 'setLoop') {
+          isLooping = Boolean(cmd.loop);
+          const v = document.getElementById('tvLocalVideo');
+          if (v) v.loop = isLooping;
+          return;
+        }
+        if (type === 'setCaptions') {
+          isCaptionsOn = Boolean(cmd.enabled);
+          applyCaptions();
+          return;
+        }
+        if (type === 'prevInPlaylist' && ytPlayer && ytPlayerReady && ytPlayer.previousVideo) {
+          try { ytPlayer.previousVideo(); } catch (e) {}
+          return;
+        }
+        if (type === 'nextInPlaylist' && ytPlayer && ytPlayerReady && ytPlayer.nextVideo) {
+          try { ytPlayer.nextVideo(); } catch (e) {}
+          return;
+        }
+      };
+
+      ensureYouTubeApiLoaded();
+      showMode('standby');
+      emit({ event: 'ready' });
+    })();
+  </script>
+</body>
+</html>

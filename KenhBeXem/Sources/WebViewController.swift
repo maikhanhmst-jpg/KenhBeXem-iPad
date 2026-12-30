@@ -29,6 +29,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
+        ExternalDisplayManager.shared.ipadController = self
         setupAndLoadWebView()
     }
 
@@ -44,7 +45,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let nativeFlagsScript = WKUserScript(
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
-            window.__KENH_BE_XEM_APP_VERSION__ = '26';
+            window.__KENH_BE_XEM_APP_VERSION__ = '27';
             """,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
@@ -120,6 +121,20 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         webView.load(req)
     }
 
+    func notifyExternalDisplayChanged(connected: Bool) {
+        let js = "if (window.__onExternalDisplayChanged) { window.__onExternalDisplayChanged(\(connected ? "true" : "false")); }"
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    func dispatchTVEvent(_ payload: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else {
+            return
+        }
+        let js = "if (window.__onTVEvent) { window.__onTVEvent(\(json)); }"
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
+
     // MARK: - Native JS Bridge
 
     func userContentController(
@@ -134,7 +149,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v26-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v27-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
@@ -146,6 +161,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "setIdleTimer":
             let disabled = (body["disabled"] as? Bool) ?? false
             UIApplication.shared.isIdleTimerDisabled = disabled
+
+        case "tvCommand":
+            if let payload = body["payload"] as? [String: Any] {
+                ExternalDisplayManager.shared.sendCommandToTV(payload)
+            }
+
+        case "queryExternalDisplay":
+            notifyExternalDisplayChanged(connected: ExternalDisplayManager.shared.isConnected)
 
         default:
             break

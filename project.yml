@@ -16,8 +16,8 @@ settings:
     CODE_SIGN_IDENTITY: ""
     DEVELOPMENT_TEAM: ""
     PRODUCT_NAME: KenhBeXem
-    MARKETING_VERSION: "26.0"
-    CURRENT_PROJECT_VERSION: "26"
+    MARKETING_VERSION: "27.0"
+    CURRENT_PROJECT_VERSION: "27"
 
 targets:
   KenhBeXem:
@@ -29,6 +29,8 @@ targets:
         type: group
       - path: KenhBeXem/Assets.xcassets
       - path: KenhBeXem/Resources/index.html
+        buildPhase: resources
+      - path: KenhBeXem/Resources/tv.html
         buildPhase: resources
     settings:
       base:

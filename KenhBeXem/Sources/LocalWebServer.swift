@@ -13,10 +13,16 @@ final class LocalWebServer {
     private var currentPort: UInt16 = 47260
     private var isReady = false
     private var htmlData: Data = Data()
+    private var tvHtmlData: Data = Data()
     private var readyCallbacks: [(URL) -> Void] = []
 
+    /// Use `localhost` (not raw IP `127.0.0.1`) so YouTube embeds accept the Referer header and avoid Error 150.
     var baseURL: URL {
-        URL(string: "http://127.0.0.1:\(currentPort)/")!
+        URL(string: "http://localhost:\(currentPort)/")!
+    }
+
+    var tvURL: URL {
+        URL(string: "http://localhost:\(currentPort)/tv.html")!
     }
 
     private init() {
@@ -30,6 +36,14 @@ final class LocalWebServer {
         } else {
             let fallback = "<!doctype html><html><body style='background:#000;color:#fff;font-family:-apple-system;padding:40px'><h2>Không tìm thấy index.html trong gói ứng dụng.</h2></body></html>"
             htmlData = Data(fallback.utf8)
+        }
+
+        if let tvUrl = Bundle.main.url(forResource: "tv", withExtension: "html"),
+           let data = try? Data(contentsOf: tvUrl) {
+            tvHtmlData = data
+        } else {
+            let fallback = "<!doctype html><html><body style='background:#000;color:#fff;font-family:-apple-system;padding:40px'><h2>Kênh Bé Xem TV</h2></body></html>"
+            tvHtmlData = Data(fallback.utf8)
         }
     }
 
@@ -159,8 +173,8 @@ final class LocalWebServer {
             if path == "/favicon.ico" {
                 let header = "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
                 responseData = Data(header.utf8)
-            } else if path == "/" || path == "/index.html" {
-                let body = self.htmlData
+            } else if path == "/" || path == "/index.html" || path == "/tv.html" {
+                let body = (path == "/tv.html") ? self.tvHtmlData : self.htmlData
                 let header =
                     "HTTP/1.1 200 OK\r\n" +
                     "Content-Type: text/html; charset=utf-8\r\n" +

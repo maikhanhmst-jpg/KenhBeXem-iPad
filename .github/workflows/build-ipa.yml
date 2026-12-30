@@ -55,29 +55,30 @@ jobs:
           APP_PATH="build/Build/Products/Release-iphoneos/KenhBeXem.app"
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
-          rm -rf Payload KenhBeXem-v26.ipa
+          test -f "$APP_PATH/tv.html"
+          rm -rf Payload KenhBeXem-v27.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v26.ipa Payload
-          ls -lh KenhBeXem-v26.ipa
+          zip -qry KenhBeXem-v27.ipa Payload
+          ls -lh KenhBeXem-v27.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v26-IPA
-          path: KenhBeXem-v26.ipa
+          name: KenhBeXem-v27-IPA
+          path: KenhBeXem-v27.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v26-latest"
+          TAG="v27-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v26.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v27.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v26.ipa \
-              --title "Kênh Bé Xem v26 (iPad TrollStore)" \
-              --notes "Tải trực tiếp tệp **KenhBeXem-v26.ipa** trên iPad rồi mở bằng **TrollStore** để cài đặt vĩnh viễn."
+            gh release create "$TAG" KenhBeXem-v27.ipa \
+              --title "Kênh Bé Xem v27 (iPad TrollStore)" \
+              --notes "Bản v27: Sửa lỗi 150 YouTube (localhost), xuất toàn màn hình Tivi qua HDMI kèm ảnh chờ & màn hết giờ, cập nhật Playlist YouTube và thẻ lọc Playlist + Kênh gốc ở cả màn chính lẫn thanh duyệt cạnh player."
           fi

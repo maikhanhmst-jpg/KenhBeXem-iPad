@@ -27,6 +27,23 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         configurationForConnecting connectingSceneSession: UISceneSession,
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
+        if #available(iOS 16.0, *),
+           connectingSceneSession.role == .windowExternalDisplayNonInteractive {
+            let config = UISceneConfiguration(
+                name: "External Display",
+                sessionRole: connectingSceneSession.role
+            )
+            config.delegateClass = ExternalDisplaySceneDelegate.self
+            return config
+        }
+        if connectingSceneSession.role == .windowExternalDisplay {
+            let config = UISceneConfiguration(
+                name: "External Display Legacy",
+                sessionRole: connectingSceneSession.role
+            )
+            config.delegateClass = ExternalDisplaySceneDelegate.self
+            return config
+        }
         let config = UISceneConfiguration(
             name: "Default Configuration",
             sessionRole: connectingSceneSession.role
