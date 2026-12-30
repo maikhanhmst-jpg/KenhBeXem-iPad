@@ -23,8 +23,15 @@ jobs:
           sudo xcode-select -s "$XCODE_APP/Contents/Developer"
           xcodebuild -version
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen (prebuilt universal binary)
+        run: |
+          curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o /tmp/xcodegen.zip
+          unzip -oq /tmp/xcodegen.zip -d /tmp/xcodegen_pkg
+          cp -R /tmp/xcodegen_pkg/xcodegen/share /usr/local/ 2>/dev/null || true
+          mkdir -p /tmp/xcodegen_pkg/run
+          export PATH="/tmp/xcodegen_pkg/xcodegen/bin:$PATH"
+          /tmp/xcodegen_pkg/xcodegen/bin/xcodegen --version
+          echo "/tmp/xcodegen_pkg/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Generate Xcode project
         run: xcodegen generate
