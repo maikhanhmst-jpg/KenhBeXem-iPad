@@ -2,13 +2,15 @@ import Foundation
 import Network
 
 /// Lightweight loopback-only HTTP server on a fixed localhost port so:
-/// 1. YouTube IFrame API gets a valid HTTP origin & Referer (avoids Error 153).
+/// 1. YouTube IFrame API gets a valid HTTP origin & Referer (`localhost`, avoids Error 150/153).
 /// 2. localStorage and IndexedDB keep the exact same origin across every launch.
+/// 3. Offline videos stored in `Documents/OfflineVideos/` stream with HTTP 206 Range support
+///    to both the iPad WKWebView and HDMI TV WKWebView without loading full videos into RAM.
 final class LocalWebServer {
     static let shared = LocalWebServer()
 
     private let preferredPorts: [UInt16] = [47260, 47261, 47262, 47263, 47264]
-    private let queue = DispatchQueue(label: "com.kenhbexem.localwebserver")
+    private let queue = DispatchQueue(label: "com.kenhbexem.localwebserver", qos: .userInitiated)
     private var listener: NWListener?
     private var currentPort: UInt16 = 47260
     private var isReady = false
@@ -152,7 +154,11 @@ final class LocalWebServer {
         }
 
         connection.start(queue: queue)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] data, _, _, error in
+        receiveHeaders(on: connection, buffer: Data())
+    }
+
+    private func receiveHeaders(on connection: NWConnection, buffer: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
             guard let self = self else {
                 connection.cancel()
                 return
@@ -161,47 +167,404 @@ final class LocalWebServer {
                 connection.cancel()
                 return
             }
-
-            let requestText = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-            let firstLine = requestText.components(separatedBy: "\r\n").first ?? "GET / HTTP/1.1"
-            let parts = firstLine.split(separator: " ")
-            let method = parts.count > 0 ? String(parts[0]).uppercased() : "GET"
-            let rawPath = parts.count > 1 ? String(parts[1]) : "/"
-            let path = rawPath.components(separatedBy: "?").first ?? "/"
-
-            let responseData: Data
-            if path == "/favicon.ico" {
-                let header = "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
-                responseData = Data(header.utf8)
-            } else if path == "/" || path == "/index.html" || path == "/tv.html" {
-                let body = (path == "/tv.html") ? self.tvHtmlData : self.htmlData
-                let header =
-                    "HTTP/1.1 200 OK\r\n" +
-                    "Content-Type: text/html; charset=utf-8\r\n" +
-                    "Content-Length: \(body.count)\r\n" +
-                    "Cache-Control: no-store\r\n" +
-                    "Referrer-Policy: strict-origin-when-cross-origin\r\n" +
-                    "Connection: close\r\n\r\n"
-                var buf = Data(header.utf8)
-                if method != "HEAD" {
-                    buf.append(body)
-                }
-                responseData = buf
-            } else {
-                let notFound = Data("Not Found".utf8)
-                let header =
-                    "HTTP/1.1 404 Not Found\r\n" +
-                    "Content-Type: text/plain; charset=utf-8\r\n" +
-                    "Content-Length: \(notFound.count)\r\n" +
-                    "Connection: close\r\n\r\n"
-                var buf = Data(header.utf8)
-                buf.append(notFound)
-                responseData = buf
+            var acc = buffer
+            if let chunk = data {
+                acc.append(chunk)
             }
 
-            connection.send(content: responseData, completion: .contentProcessed { _ in
+            let sep = Data("\r\n\r\n".utf8)
+            if let range = acc.range(of: sep) {
+                let headerData = acc.subdata(in: 0..<range.lowerBound)
+                let bodyPrefix = acc.subdata(in: range.upperBound..<acc.count)
+                self.dispatchRequest(connection: connection, headerData: headerData, bodyPrefix: bodyPrefix)
+                return
+            }
+
+            if isComplete || acc.count > 65536 {
                 connection.cancel()
-            })
+                return
+            }
+            self.receiveHeaders(on: connection, buffer: acc)
         }
+    }
+
+    private func parseQuery(_ rawTarget: String) -> (path: String, query: [String: String]) {
+        guard let comps = URLComponents(string: "http://localhost" + rawTarget) else {
+            let path = rawTarget.components(separatedBy: "?").first ?? "/"
+            return (path, [:])
+        }
+        var q: [String: String] = [:]
+        for item in comps.queryItems ?? [] {
+            q[item.name] = item.value ?? ""
+        }
+        return (comps.path.isEmpty ? "/" : comps.path, q)
+    }
+
+    private func dispatchRequest(connection: NWConnection, headerData: Data, bodyPrefix: Data) {
+        let headerText = String(data: headerData, encoding: .utf8) ?? ""
+        let lines = headerText.components(separatedBy: "\r\n")
+        let firstLine = lines.first ?? "GET / HTTP/1.1"
+        let parts = firstLine.split(separator: " ")
+        let method = parts.count > 0 ? String(parts[0]).uppercased() : "GET"
+        let rawTarget = parts.count > 1 ? String(parts[1]) : "/"
+        let parsed = parseQuery(rawTarget)
+        let path = parsed.path
+        let query = parsed.query
+
+        var headers: [String: String] = [:]
+        for line in lines.dropFirst() {
+            if let idx = line.firstIndex(of: ":") {
+                let k = line[..<idx].trimmingCharacters(in: .whitespaces).lowercased()
+                let v = line[line.index(after: idx)...].trimmingCharacters(in: .whitespaces)
+                headers[k] = v
+            }
+        }
+
+        if method == "OPTIONS" {
+            sendSimple(connection: connection, status: "204 No Content", contentType: "text/plain", body: Data())
+            return
+        }
+
+        if path == "/favicon.ico" {
+            sendSimple(connection: connection, status: "204 No Content", contentType: "text/plain", body: Data())
+            return
+        }
+
+        if path == "/" || path == "/index.html" || path == "/tv.html" {
+            let body = (path == "/tv.html") ? tvHtmlData : htmlData
+            let header =
+                "HTTP/1.1 200 OK\r\n" +
+                "Content-Type: text/html; charset=utf-8\r\n" +
+                "Content-Length: \(body.count)\r\n" +
+                "Cache-Control: no-store\r\n" +
+                "Referrer-Policy: strict-origin-when-cross-origin\r\n" +
+                "Connection: close\r\n\r\n"
+            var buf = Data(header.utf8)
+            if method != "HEAD" { buf.append(body) }
+            connection.send(content: buf, completion: .contentProcessed { _ in connection.cancel() })
+            return
+        }
+
+        // Offline media list API
+        if path == "/api/media/list" && method == "GET" {
+            let list = OfflineMediaManager.shared.listStoredMedia()
+            let totalBytes = list.reduce(Int64(0)) { $0 + $1.size }
+            let filesArr: [[String: Any]] = list.map {
+                ["key": $0.key, "filename": $0.filename, "size": $0.size]
+            }
+            sendJSON(connection: connection, object: [
+                "ok": true,
+                "files": filesArr,
+                "totalBytes": totalBytes
+            ])
+            return
+        }
+
+        // Clear all offline media files
+        if path == "/api/media/clear" && method == "POST" {
+            OfflineMediaManager.shared.clearAll()
+            sendJSON(connection: connection, object: ["ok": true])
+            return
+        }
+
+        // Streamed upload of offline video straight to disk
+        if path == "/api/media/upload" && method == "POST" {
+            let contentLength = Int64(headers["content-length"] ?? "0") ?? 0
+            let key = query["key"] ?? "local_\(Int(Date().timeIntervalSince1970))"
+            let ext = query["ext"] ?? "mp4"
+            handleMediaUpload(
+                connection: connection,
+                key: key,
+                ext: ext,
+                contentLength: contentLength,
+                initialBody: bodyPrefix
+            )
+            return
+        }
+
+        // Delete a specific offline video file
+        if path.hasPrefix("/api/media/") && method == "DELETE" {
+            let rawKey = String(path.dropFirst("/api/media/".count))
+            let decodedKey = rawKey.removingPercentEncoding ?? rawKey
+            OfflineMediaManager.shared.deleteMedia(forKey: decodedKey)
+            sendJSON(connection: connection, object: ["ok": true, "key": decodedKey])
+            return
+        }
+
+        // Stream offline video file with HTTP 206 Partial Content Range support
+        if path.hasPrefix("/media/") && (method == "GET" || method == "HEAD") {
+            let rawKey = String(path.dropFirst("/media/".count))
+            let decodedKey = rawKey.removingPercentEncoding ?? rawKey
+            let baseKey = (decodedKey as NSString).deletingPathExtension
+            let url = OfflineMediaManager.shared.mediaURL(forKey: decodedKey)
+                ?? OfflineMediaManager.shared.mediaURL(forKey: baseKey)
+            guard let fileURL = url else {
+                sendSimple(connection: connection, status: "404 Not Found", contentType: "text/plain; charset=utf-8", body: Data("Media Not Found".utf8))
+                return
+            }
+            serveMediaFile(connection: connection, fileURL: fileURL, method: method, rangeHeader: headers["range"])
+            return
+        }
+
+        sendSimple(connection: connection, status: "404 Not Found", contentType: "text/plain; charset=utf-8", body: Data("Not Found".utf8))
+    }
+
+    private func sendSimple(connection: NWConnection, status: String, contentType: String, body: Data) {
+        let header =
+            "HTTP/1.1 \(status)\r\n" +
+            "Content-Type: \(contentType)\r\n" +
+            "Content-Length: \(body.count)\r\n" +
+            "Cache-Control: no-store\r\n" +
+            "Connection: close\r\n\r\n"
+        var buf = Data(header.utf8)
+        if !body.isEmpty { buf.append(body) }
+        connection.send(content: buf, completion: .contentProcessed { _ in connection.cancel() })
+    }
+
+    private func sendJSON(connection: NWConnection, status: String = "200 OK", object: [String: Any]) {
+        let data = (try? JSONSerialization.data(withJSONObject: object)) ?? Data("{\"ok\":false}".utf8)
+        sendSimple(connection: connection, status: status, contentType: "application/json; charset=utf-8", body: data)
+    }
+
+    // MARK: - Streaming Media Upload (POST /api/media/upload)
+
+    private func handleMediaUpload(
+        connection: NWConnection,
+        key: String,
+        ext: String,
+        contentLength: Int64,
+        initialBody: Data
+    ) {
+        guard contentLength > 0 else {
+            sendJSON(connection: connection, status: "400 Bad Request", object: ["ok": false, "error": "Empty upload body"])
+            return
+        }
+
+        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("upload_\(UUID().uuidString).tmp")
+        FileManager.default.createFile(atPath: tempURL.path, contents: nil)
+        guard let handle = try? FileHandle(forWritingTo: tempURL) else {
+            sendJSON(connection: connection, status: "500 Internal Server Error", object: ["ok": false, "error": "Cannot create temp file"])
+            return
+        }
+
+        var received: Int64 = 0
+        if !initialBody.isEmpty {
+            let take = Int(min(Int64(initialBody.count), contentLength))
+            do {
+                try handle.write(contentsOf: initialBody.prefix(take))
+                received += Int64(take)
+            } catch {
+                try? handle.close()
+                try? FileManager.default.removeItem(at: tempURL)
+                sendJSON(connection: connection, status: "500 Internal Server Error", object: ["ok": false, "error": "Write failed"])
+                return
+            }
+        }
+
+        if received >= contentLength {
+            finishMediaUpload(connection: connection, handle: handle, tempURL: tempURL, key: key, ext: ext)
+            return
+        }
+
+        receiveUploadBody(
+            connection: connection,
+            handle: handle,
+            tempURL: tempURL,
+            key: key,
+            ext: ext,
+            received: received,
+            expected: contentLength
+        )
+    }
+
+    private func receiveUploadBody(
+        connection: NWConnection,
+        handle: FileHandle,
+        tempURL: URL,
+        key: String,
+        ext: String,
+        received: Int64,
+        expected: Int64
+    ) {
+        let remaining = expected - received
+        if remaining <= 0 {
+            finishMediaUpload(connection: connection, handle: handle, tempURL: tempURL, key: key, ext: ext)
+            return
+        }
+
+        let maxRead = Int(min(remaining, 256 * 1024))
+        connection.receive(minimumIncompleteLength: 1, maximumLength: maxRead) { [weak self] data, _, isComplete, error in
+            guard let self = self else {
+                try? handle.close()
+                try? FileManager.default.removeItem(at: tempURL)
+                connection.cancel()
+                return
+            }
+            if error != nil {
+                try? handle.close()
+                try? FileManager.default.removeItem(at: tempURL)
+                connection.cancel()
+                return
+            }
+            var nextReceived = received
+            if let chunk = data, !chunk.isEmpty {
+                do {
+                    try handle.write(contentsOf: chunk)
+                    nextReceived += Int64(chunk.count)
+                } catch {
+                    try? handle.close()
+                    try? FileManager.default.removeItem(at: tempURL)
+                    self.sendJSON(connection: connection, status: "500 Internal Server Error", object: ["ok": false, "error": "Disk write error"])
+                    return
+                }
+            }
+            if nextReceived >= expected {
+                self.finishMediaUpload(connection: connection, handle: handle, tempURL: tempURL, key: key, ext: ext)
+                return
+            }
+            if isComplete {
+                try? handle.close()
+                try? FileManager.default.removeItem(at: tempURL)
+                self.sendJSON(connection: connection, status: "400 Bad Request", object: ["ok": false, "error": "Incomplete upload"])
+                return
+            }
+            self.receiveUploadBody(
+                connection: connection,
+                handle: handle,
+                tempURL: tempURL,
+                key: key,
+                ext: ext,
+                received: nextReceived,
+                expected: expected
+            )
+        }
+    }
+
+    private func finishMediaUpload(connection: NWConnection, handle: FileHandle, tempURL: URL, key: String, ext: String) {
+        try? handle.close()
+        do {
+            let info = try OfflineMediaManager.shared.saveUploadedFile(from: tempURL, key: key, ext: ext)
+            sendJSON(connection: connection, object: [
+                "ok": true,
+                "key": info.key,
+                "filename": info.filename,
+                "size": info.size
+            ])
+        } catch {
+            try? FileManager.default.removeItem(at: tempURL)
+            sendJSON(connection: connection, status: "500 Internal Server Error", object: [
+                "ok": false,
+                "error": error.localizedDescription
+            ])
+        }
+    }
+
+    // MARK: - Streaming Media Download with HTTP 206 Range Support (GET /media/<key>)
+
+    private func serveMediaFile(connection: NWConnection, fileURL: URL, method: String, rangeHeader: String?) {
+        let attrs = (try? FileManager.default.attributesOfItem(atPath: fileURL.path)) ?? [:]
+        let totalSize = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+        guard totalSize > 0 else {
+            sendSimple(connection: connection, status: "404 Not Found", contentType: "text/plain", body: Data("Empty file".utf8))
+            return
+        }
+
+        let mime = OfflineMediaManager.shared.mimeType(for: fileURL)
+        var start: Int64 = 0
+        var end: Int64 = totalSize - 1
+        var isPartial = false
+
+        if let range = rangeHeader, range.lowercased().hasPrefix("bytes=") {
+            let spec = String(range.dropFirst(6)).components(separatedBy: ",").first ?? ""
+            let bounds = spec.split(separator: "-", omittingEmptySubsequences: false)
+            if bounds.count == 2 {
+                let sStr = String(bounds[0]).trimmingCharacters(in: .whitespaces)
+                let eStr = String(bounds[1]).trimmingCharacters(in: .whitespaces)
+                if sStr.isEmpty, let suffix = Int64(eStr), suffix > 0 {
+                    start = max(0, totalSize - suffix)
+                    end = totalSize - 1
+                    isPartial = true
+                } else if let sVal = Int64(sStr) {
+                    start = max(0, sVal)
+                    if let eVal = Int64(eStr) {
+                        end = min(totalSize - 1, eVal)
+                    } else {
+                        end = totalSize - 1
+                    }
+                    isPartial = true
+                }
+            }
+        }
+
+        if start >= totalSize || end < start {
+            let header =
+                "HTTP/1.1 416 Range Not Satisfiable\r\n" +
+                "Content-Range: bytes */\(totalSize)\r\n" +
+                "Connection: close\r\n\r\n"
+            connection.send(content: Data(header.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            return
+        }
+
+        let length = end - start + 1
+        var header = isPartial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n"
+        header += "Content-Type: \(mime)\r\n"
+        header += "Accept-Ranges: bytes\r\n"
+        header += "Content-Length: \(length)\r\n"
+        if isPartial {
+            header += "Content-Range: bytes \(start)-\(end)/\(totalSize)\r\n"
+        }
+        header += "Cache-Control: no-store\r\n"
+        header += "Connection: close\r\n\r\n"
+
+        if method == "HEAD" {
+            connection.send(content: Data(header.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            return
+        }
+
+        guard let fileHandle = try? FileHandle(forReadingFrom: fileURL) else {
+            sendSimple(connection: connection, status: "500 Internal Server Error", contentType: "text/plain", body: Data("Read error".utf8))
+            return
+        }
+
+        do {
+            try fileHandle.seek(toOffset: UInt64(start))
+        } catch {
+            try? fileHandle.close()
+            connection.cancel()
+            return
+        }
+
+        connection.send(content: Data(header.utf8), completion: .contentProcessed { [weak self] error in
+            guard let self = self, error == nil else {
+                try? fileHandle.close()
+                connection.cancel()
+                return
+            }
+            self.streamFileChunk(connection: connection, handle: fileHandle, remaining: length)
+        })
+    }
+
+    private func streamFileChunk(connection: NWConnection, handle: FileHandle, remaining: Int64) {
+        if remaining <= 0 {
+            try? handle.close()
+            connection.cancel()
+            return
+        }
+        let chunkLen = Int(min(remaining, 256 * 1024))
+        let chunk = (try? handle.read(upToCount: chunkLen)) ?? Data()
+        if chunk.isEmpty {
+            try? handle.close()
+            connection.cancel()
+            return
+        }
+        let nextRemaining = remaining - Int64(chunk.count)
+        connection.send(content: chunk, completion: .contentProcessed { [weak self] error in
+            guard let self = self, error == nil else {
+                try? handle.close()
+                connection.cancel()
+                return
+            }
+            self.streamFileChunk(connection: connection, handle: handle, remaining: nextRemaining)
+        })
     }
 }

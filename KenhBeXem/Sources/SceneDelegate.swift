@@ -2,6 +2,7 @@ import UIKit
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+    private weak var rootWebVC: WebViewController?
 
     func scene(
         _ scene: UIScene,
@@ -10,18 +11,26 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
+        let vc = WebViewController()
         let window = UIWindow(windowScene: windowScene)
         window.backgroundColor = .black
-        window.rootViewController = WebViewController()
+        window.rootViewController = vc
+        self.rootWebVC = vc
         self.window = window
         window.makeKeyAndVisible()
     }
 
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        rootWebVC?.notifyAppLifecycle(event: "background")
+    }
+
     func sceneWillEnterForeground(_ scene: UIScene) {
         LocalWebServer.shared.ensureRunning()
+        rootWebVC?.notifyAppLifecycle(event: "foreground")
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
         LocalWebServer.shared.ensureRunning()
+        rootWebVC?.notifyAppLifecycle(event: "active")
     }
 }

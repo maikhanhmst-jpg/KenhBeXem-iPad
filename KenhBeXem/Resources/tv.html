@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Kênh Bé Xem — Màn hình Tivi (v28)</title>
+  <title>Kênh Bé Xem — Màn hình Tivi (v29)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -298,6 +298,11 @@
       let isMuted = false;
       let isCaptionsOn = false;
       let pollTimer = null;
+      let pendingYtSeekSec = 0;
+      let pendingLocalSeekSec = 0;
+      let pendingStartPaused = false;
+      let kidTimerDeadlineMs = 0;
+      let tvTimerWatchdog = null;
 
       function emit(payload) {
         try {
@@ -321,6 +326,20 @@
 
       function hideError() {
         document.getElementById('tvErrorBox').classList.add('hidden');
+      }
+
+      function checkKidTimerDeadline() {
+        if (kidTimerDeadlineMs > 0 && Date.now() >= kidTimerDeadlineMs) {
+          kidTimerDeadlineMs = 0;
+          stopAllPlayback();
+          showMode('timeUp');
+          emit({ event: 'timerExpired' });
+        }
+      }
+
+      function startTimerWatchdog() {
+        clearInterval(tvTimerWatchdog);
+        tvTimerWatchdog = setInterval(checkKidTimerDeadline, 1000);
       }
 
       function openIdb(dbName, storeName) {
@@ -364,6 +383,15 @@
         return null;
       }
 
+      async function checkNativeMediaExists(key) {
+        try {
+          const url = '/media/' + encodeURIComponent(key);
+          const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+          if (res && res.ok) return url + '?v=' + Date.now();
+        } catch (e) {}
+        return null;
+      }
+
       function ensureYouTubeApiLoaded() {
         if (window.YT && window.YT.Player) { ytApiReady = true; return; }
         if (ytApiInjected) return;
@@ -392,6 +420,7 @@
       function startPolling() {
         stopPolling();
         pollTimer = setInterval(function () {
+          checkKidTimerDeadline();
           if (!currentItem) return;
           if (currentItem.type === 'local') {
             const v = document.getElementById('tvLocalVideo');
@@ -421,6 +450,7 @@
 
       function destroyYt() {
         ytPlayerReady = false;
+        pendingYtSeekSec = 0;
         if (ytPlayer) {
           try { ytPlayer.destroy(); } catch (e) {}
           ytPlayer = null;
@@ -430,6 +460,7 @@
       }
 
       function releaseLocal() {
+        pendingLocalSeekSec = 0;
         const v = document.getElementById('tvLocalVideo');
         if (v) {
           try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
@@ -463,8 +494,10 @@
         }
         destroyYt();
         const startSec = Math.max(0, Math.floor(Number(cmd.startTime) || 0));
+        pendingYtSeekSec = startSec;
+        pendingStartPaused = Boolean(cmd.paused);
         const playerVars = {
-          autoplay: 1,
+          autoplay: pendingStartPaused ? 0 : 1,
           controls: 0,
           disablekb: 1,
           fs: 0,
@@ -489,7 +522,14 @@
               try {
                 if (isMuted) ev.target.mute();
                 else ev.target.unMute();
-                ev.target.playVideo();
+                if (pendingYtSeekSec > 0 && ev.target.seekTo) {
+                  ev.target.seekTo(pendingYtSeekSec, true);
+                }
+                if (pendingStartPaused) {
+                  if (ev.target.pauseVideo) ev.target.pauseVideo();
+                } else {
+                  ev.target.playVideo();
+                }
               } catch (e) {}
               if (isCaptionsOn) applyCaptions();
               startPolling();
@@ -502,6 +542,13 @@
                 dur = ev.target.getDuration ? ev.target.getDuration() : 0;
               } catch (e) {}
               if (st === 1) {
+                if (pendingYtSeekSec > 2 && Math.abs(cur - pendingYtSeekSec) > 2.5) {
+                  const target = pendingYtSeekSec;
+                  pendingYtSeekSec = 0;
+                  try { ev.target.seekTo(target, true); } catch (e) {}
+                } else {
+                  pendingYtSeekSec = 0;
+                }
                 hideError();
                 applyCaptions();
                 emit({ event: 'state', state: 'playing', cur: cur, dur: dur });
@@ -547,11 +594,32 @@
         }
       }
 
+      function applyPendingLocalSeek(v) {
+        if (!v || pendingLocalSeekSec <= 0) return;
+        const target = pendingLocalSeekSec;
+        if (isFinite(v.duration) && v.duration > 0) {
+          const clamped = Math.min(Math.max(0, v.duration - 0.5), target);
+          if (Math.abs((v.currentTime || 0) - clamped) > 1.2) {
+            try { v.currentTime = clamped; } catch (e) {}
+          }
+          if (Math.abs((v.currentTime || 0) - clamped) <= 1.5) {
+            pendingLocalSeekSec = 0;
+          }
+        }
+      }
+
       function bindLocalVideo() {
         const v = document.getElementById('tvLocalVideo');
         if (!v || v.dataset.bound === '1') return;
         v.dataset.bound = '1';
+        v.addEventListener('loadedmetadata', function () {
+          applyPendingLocalSeek(v);
+        });
+        v.addEventListener('canplay', function () {
+          applyPendingLocalSeek(v);
+        });
         v.addEventListener('playing', function () {
+          applyPendingLocalSeek(v);
           hideError();
           emit({ event: 'state', state: 'playing', cur: v.currentTime || 0, dur: v.duration || 0 });
         });
@@ -574,28 +642,36 @@
         bindLocalVideo();
         releaseLocal();
         const item = cmd.item;
-        const rec = await getLocalRecord(item.mediaKey || item.id);
+        const key = item.mediaKey || item.id;
+
+        // v29: Prefer native HTTP 206 Range streaming from Documents/OfflineVideos/, fallback to legacy IndexedDB
+        let mediaSrc = await checkNativeMediaExists(key);
         if (!currentItem || currentItem.id !== item.id) return;
-        const blob = rec && (rec.blob || rec.file);
-        if (!blob) {
-          showError('Không tìm thấy tệp video offline trong bộ nhớ iPad.');
-          return;
+        if (!mediaSrc) {
+          const rec = await getLocalRecord(key);
+          if (!currentItem || currentItem.id !== item.id) return;
+          const blob = rec && (rec.blob || rec.file);
+          if (!blob) {
+            showError('Không tìm thấy tệp video offline trong bộ nhớ iPad.');
+            return;
+          }
+          activeLocalBlobUrl = URL.createObjectURL(blob);
+          mediaSrc = activeLocalBlobUrl;
         }
+
         const v = document.getElementById('tvLocalVideo');
-        activeLocalBlobUrl = URL.createObjectURL(blob);
         v.loop = isLooping;
         v.muted = isMuted;
-        v.src = activeLocalBlobUrl;
-        const startSec = Math.max(0, Number(cmd.startTime) || 0);
-        if (startSec > 0) {
-          v.addEventListener('loadedmetadata', function onMeta() {
-            v.removeEventListener('loadedmetadata', onMeta);
-            try { if (isFinite(v.duration) && startSec < v.duration) v.currentTime = startSec; } catch (e) {}
-          });
-        }
+        pendingLocalSeekSec = Math.max(0, Number(cmd.startTime) || 0);
+        pendingStartPaused = Boolean(cmd.paused);
+        v.src = mediaSrc;
         v.load();
         startPolling();
-        v.play().catch(function () {});
+        if (!pendingStartPaused) {
+          v.play().catch(function () {});
+        } else {
+          emit({ event: 'state', state: 'paused', cur: pendingLocalSeekSec, dur: 0 });
+        }
       }
 
       function stopAllPlayback() {
@@ -611,7 +687,18 @@
         if (!cmd || typeof cmd !== 'object') return;
         const type = cmd.type;
 
+        if (typeof cmd.kidTimerDeadlineMs === 'number') {
+          kidTimerDeadlineMs = cmd.kidTimerDeadlineMs > 0 ? cmd.kidTimerDeadlineMs : 0;
+        }
+
+        if (type === 'syncTimer') {
+          kidTimerDeadlineMs = (typeof cmd.deadlineMs === 'number' && cmd.deadlineMs > 0) ? cmd.deadlineMs : 0;
+          checkKidTimerDeadline();
+          return;
+        }
+
         if (type === 'timeUp') {
+          kidTimerDeadlineMs = 0;
           stopAllPlayback();
           showMode('timeUp');
           return;
@@ -704,6 +791,7 @@
       };
 
       ensureYouTubeApiLoaded();
+      startTimerWatchdog();
       showMode('standby');
       emit({ event: 'ready' });
     })();

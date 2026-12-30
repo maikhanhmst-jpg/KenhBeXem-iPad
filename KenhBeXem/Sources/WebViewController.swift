@@ -1,4 +1,5 @@
 import UIKit
+import UniformTypeIdentifiers
 import WebKit
 
 /// Weak trampoline to prevent WKUserContentController from retaining WebViewController.
@@ -17,7 +18,7 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
-final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIDocumentPickerDelegate {
     private var webView: WKWebView!
     private var hasLoadedApp = false
 
@@ -45,7 +46,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let nativeFlagsScript = WKUserScript(
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
-            window.__KENH_BE_XEM_APP_VERSION__ = '28';
+            window.__KENH_BE_XEM_APP_VERSION__ = '29';
             """,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
@@ -122,9 +123,18 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     func notifyExternalDisplayChanged(connected: Bool) {
-        let block = { [weak self] in
+        let block: () -> Void = { [weak self] in
             guard let self = self, let wv = self.webView else { return }
             let js = "if (window.__onExternalDisplayChanged) { window.__onExternalDisplayChanged(\(connected ? "true" : "false")); }"
+            wv.evaluateJavaScript(js, completionHandler: nil)
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
+    }
+
+    func notifyAppLifecycle(event: String) {
+        let block: () -> Void = { [weak self] in
+            guard let self = self, let wv = self.webView else { return }
+            let js = "if (window.__onAppLifecycle) { window.__onAppLifecycle('\(event)'); }"
             wv.evaluateJavaScript(js, completionHandler: nil)
         }
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
@@ -135,9 +145,22 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
               let json = String(data: data, encoding: .utf8) else {
             return
         }
-        let block = { [weak self] in
+        let block: () -> Void = { [weak self] in
             guard let self = self, let wv = self.webView else { return }
             let js = "if (window.__onTVEvent) { window.__onTVEvent(\(json)); }"
+            wv.evaluateJavaScript(js, completionHandler: nil)
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
+    }
+
+    private func dispatchJS(functionName: String, payload: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else {
+            return
+        }
+        let block: () -> Void = { [weak self] in
+            guard let self = self, let wv = self.webView else { return }
+            let js = "if (window.\(functionName)) { window.\(functionName)(\(json)); }"
             wv.evaluateJavaScript(js, completionHandler: nil)
         }
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
@@ -157,9 +180,18 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v28-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v29-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
+
+        case "exportFullZipBackup":
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v29-full-backup.zip"
+            let backupJson = (body["backupJson"] as? String) ?? "{}"
+            let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
+            exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)
+
+        case "pickRestoreFile":
+            presentRestoreDocumentPicker()
 
         case "readClipboard":
             let cbId = (body["callbackId"] as? String) ?? ""
@@ -183,31 +215,127 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
     }
 
+    private func presentShareSheet(for fileURL: URL) {
+        let activityVC = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+        if let popover = activityVC.popoverPresentationController {
+            popover.sourceView = view
+            popover.sourceRect = CGRect(
+                x: view.bounds.midX,
+                y: view.bounds.midY,
+                width: 1,
+                height: 1
+            )
+            popover.permittedArrowDirections = []
+        }
+        present(activityVC, animated: true)
+    }
+
     private func exportBackupFile(filename: String, content: String) {
         let safeName = filename.replacingOccurrences(of: "/", with: "_")
         let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(safeName)
         do {
             try Data(content.utf8).write(to: tempURL, options: .atomic)
-            let activityVC = UIActivityViewController(activityItems: [tempURL], applicationActivities: nil)
-            if let popover = activityVC.popoverPresentationController {
-                popover.sourceView = view
-                popover.sourceRect = CGRect(
-                    x: view.bounds.midX,
-                    y: view.bounds.midY,
-                    width: 1,
-                    height: 1
-                )
-                popover.permittedArrowDirections = []
-            }
-            present(activityVC, animated: true)
+            presentShareSheet(for: tempURL)
         } catch {
-            let alert = UIAlertController(
-                title: "Lỗi xuất sao lưu",
-                message: "Không thể tạo tệp sao lưu tạm trên iPad.",
-                preferredStyle: .alert
-            )
-            alert.addAction(UIAlertAction(title: "Đóng", style: .default))
-            present(alert, animated: true)
+            dispatchJS(functionName: "__onNativeBackupResult", payload: [
+                "ok": false,
+                "message": "Không thể tạo tệp sao lưu tạm trên iPad."
+            ])
+        }
+    }
+
+    private func exportFullZipBackup(filename: String, backupJson: String, mediaKeys: [String]) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let zipURL = try OfflineMediaManager.shared.createFullBackupZip(
+                    filename: filename,
+                    backupJson: backupJson,
+                    mediaKeys: mediaKeys
+                )
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    self.presentShareSheet(for: zipURL)
+                    self.dispatchJS(functionName: "__onNativeBackupResult", payload: [
+                        "ok": true,
+                        "kind": "zip",
+                        "message": "Đã đóng gói tệp sao lưu đầy đủ (.zip)!"
+                    ])
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.dispatchJS(functionName: "__onNativeBackupResult", payload: [
+                        "ok": false,
+                        "kind": "zip",
+                        "message": error.localizedDescription
+                    ])
+                }
+            }
+        }
+    }
+
+    private func presentRestoreDocumentPicker() {
+        let types: [UTType] = [.json, .zip]
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+        picker.delegate = self
+        picker.allowsMultipleSelection = false
+        present(picker, animated: true)
+    }
+
+    // MARK: - UIDocumentPickerDelegate
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        dispatchJS(functionName: "__onNativeRestoreResult", payload: [
+            "ok": false,
+            "cancelled": true
+        ])
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        guard let url = urls.first else { return }
+        let ext = url.pathExtension.lowercased()
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let access = url.startAccessingSecurityScopedResource()
+            defer {
+                if access { url.stopAccessingSecurityScopedResource() }
+            }
+
+            if ext == "zip" {
+                do {
+                    let result = try OfflineMediaManager.shared.restoreFromBackupZip(zipURL: url)
+                    self?.dispatchJS(functionName: "__onNativeRestoreResult", payload: [
+                        "ok": true,
+                        "kind": "zip",
+                        "backupJson": result.backupJson,
+                        "restoredMediaCount": result.restoredMediaCount
+                    ])
+                } catch {
+                    self?.dispatchJS(functionName: "__onNativeRestoreResult", payload: [
+                        "ok": false,
+                        "kind": "zip",
+                        "message": error.localizedDescription
+                    ])
+                }
+            } else {
+                do {
+                    let data = try Data(contentsOf: url)
+                    guard let text = String(data: data, encoding: .utf8) else {
+                        throw NSError(domain: "Restore", code: 1, userInfo: [NSLocalizedDescriptionKey: "Tệp .json không phải định dạng UTF-8 hợp lệ."])
+                    }
+                    self?.dispatchJS(functionName: "__onNativeRestoreResult", payload: [
+                        "ok": true,
+                        "kind": "json",
+                        "backupJson": text,
+                        "restoredMediaCount": 0
+                    ])
+                } catch {
+                    self?.dispatchJS(functionName: "__onNativeRestoreResult", payload: [
+                        "ok": false,
+                        "kind": "json",
+                        "message": error.localizedDescription
+                    ])
+                }
+            }
         }
     }
 
