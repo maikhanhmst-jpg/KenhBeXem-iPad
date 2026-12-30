@@ -241,13 +241,15 @@ private enum ZipCRC32 {
 
 private extension Data {
     mutating func appendLE16(_ value: UInt16) {
-        var v = value.littleEndian
-        withUnsafeBytes(of: &v) { append(contentsOf: $0) }
+        append(UInt8(value & 0xFF))
+        append(UInt8((value >> 8) & 0xFF))
     }
 
     mutating func appendLE32(_ value: UInt32) {
-        var v = value.littleEndian
-        withUnsafeBytes(of: &v) { append(contentsOf: $0) }
+        append(UInt8(value & 0xFF))
+        append(UInt8((value >> 8) & 0xFF))
+        append(UInt8((value >> 16) & 0xFF))
+        append(UInt8((value >> 24) & 0xFF))
     }
 
     func readLE16(at offset: Int) -> UInt16 {
