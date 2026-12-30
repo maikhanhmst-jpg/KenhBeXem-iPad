@@ -267,13 +267,41 @@ enum YouTubeAdBlocker {
     })();
     """#
 
+    private static var cachedRuleList: WKContentRuleList?
+    private static var pendingCompletions: [(WKContentRuleList?) -> Void] = []
+    private static var isCompiling = false
+
     static func compileRuleList(completion: @escaping (WKContentRuleList?) -> Void) {
-        WKContentRuleListStore.default().compileContentRuleList(
-            forIdentifier: ruleListIdentifier,
-            encodedContentRuleList: contentRuleListJSON
-        ) { ruleList, _ in
-            DispatchQueue.main.async {
-                completion(ruleList)
+        DispatchQueue.main.async {
+            if let cached = cachedRuleList {
+                completion(cached)
+                return
+            }
+            pendingCompletions.append(completion)
+            guard !isCompiling else { return }
+            isCompiling = true
+
+            let finish: (WKContentRuleList?) -> Void = { list in
+                DispatchQueue.main.async {
+                    self.cachedRuleList = list
+                    self.isCompiling = false
+                    let callbacks = self.pendingCompletions
+                    self.pendingCompletions.removeAll()
+                    callbacks.forEach { $0(list) }
+                }
+            }
+
+            WKContentRuleListStore.default().lookUpContentRuleList(forIdentifier: ruleListIdentifier) { existing, _ in
+                if let existing = existing {
+                    finish(existing)
+                    return
+                }
+                WKContentRuleListStore.default().compileContentRuleList(
+                    forIdentifier: ruleListIdentifier,
+                    encodedContentRuleList: contentRuleListJSON
+                ) { ruleList, _ in
+                    finish(ruleList)
+                }
             }
         }
     }

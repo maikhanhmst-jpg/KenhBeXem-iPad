@@ -45,7 +45,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let nativeFlagsScript = WKUserScript(
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
-            window.__KENH_BE_XEM_APP_VERSION__ = '27';
+            window.__KENH_BE_XEM_APP_VERSION__ = '28';
             """,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
@@ -122,8 +122,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     func notifyExternalDisplayChanged(connected: Bool) {
-        let js = "if (window.__onExternalDisplayChanged) { window.__onExternalDisplayChanged(\(connected ? "true" : "false")); }"
-        webView?.evaluateJavaScript(js, completionHandler: nil)
+        let block = { [weak self] in
+            guard let self = self, let wv = self.webView else { return }
+            let js = "if (window.__onExternalDisplayChanged) { window.__onExternalDisplayChanged(\(connected ? "true" : "false")); }"
+            wv.evaluateJavaScript(js, completionHandler: nil)
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
 
     func dispatchTVEvent(_ payload: [String: Any]) {
@@ -131,8 +135,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
               let json = String(data: data, encoding: .utf8) else {
             return
         }
-        let js = "if (window.__onTVEvent) { window.__onTVEvent(\(json)); }"
-        webView?.evaluateJavaScript(js, completionHandler: nil)
+        let block = { [weak self] in
+            guard let self = self, let wv = self.webView else { return }
+            let js = "if (window.__onTVEvent) { window.__onTVEvent(\(json)); }"
+            wv.evaluateJavaScript(js, completionHandler: nil)
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
 
     // MARK: - Native JS Bridge
@@ -149,7 +157,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v27-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v28-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 

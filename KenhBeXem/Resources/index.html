@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v27)</title>
+  <title>Kênh Bé Xem (v28)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -18,7 +18,7 @@
   <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='42' fill='%23226A8D'/%3E%3Crect x='26' y='44' width='128' height='92' rx='22' fill='%23F2F7FB'/%3E%3Cpolygon points='76,68 76,112 116,90' fill='%23FF8C1A'/%3E%3C/svg%3E" />
 
   <style>
-    /* ==================== DESIGN TOKENS (60-30-10 KIDS PALETTE - v27) ==================== */
+    /* ==================== DESIGN TOKENS (60-30-10 KIDS PALETTE - v28) ==================== */
     :root {
       /* 60% Main Background: Soft light cool neutral */
       --bg: #F2F7FB;
@@ -1844,7 +1844,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div class="brand-icon">📺</div>
-          <h1 class="brand-title">Kênh Bé Xem <span class="v-badge">v27</span></h1>
+          <h1 class="brand-title">Kênh Bé Xem <span class="v-badge">v28</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -1987,7 +1987,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v27 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v28 • Lưu cục bộ trên thiết bị</p>
         </div>
         <button type="button" class="btn btn-primary" onclick="exitParentMode()">✕ Xong (Về Bé Xem)</button>
       </div>
@@ -2410,8 +2410,9 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v27';
+    const STORAGE_KEY = 'kenh_be_xem_state_v28';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v27',
       'kenh_be_xem_state_v26',
       'kenh_be_xem_state_v25',
       'kenh_be_xem_state_v24',
@@ -2692,6 +2693,7 @@
         channel: String(v.channel || 'Khác').trim(),
         channelId: v.channelId || '',
         playlistIds: Array.isArray(v.playlistIds) ? v.playlistIds.filter(function (x) { return typeof x === 'string' && x; }) : [],
+        manualAdded: Boolean(v.manualAdded),
         thumb: String(v.thumb || v.thumbnail || v.thumbUrl || '')
       };
     }
@@ -5586,25 +5588,52 @@
           } catch (e) {}
         };
 
-        try {
-          ytExtractorPlayer = new YT.Player(mount.id, {
-            host: 'https://www.youtube-nocookie.com',
-            width: '200',
-            height: '200',
-            playerVars: { autoplay: 0, mute: 1, controls: 0, listType: 'playlist', list: listId },
-            events: {
-              onReady: function (ev) {
-                try { ev.target.mute(); } catch (e) {}
-                tryRead(ev.target);
-                poll = setInterval(function () { tryRead(ev.target); }, 350);
-              },
-              onStateChange: function (ev) { tryRead(ev.target); },
-              onError: function () { finish(null, new Error('Playlist không hỗ trợ tách hoặc đang đặt Riêng tư.')); }
-            }
-          });
-        } catch (e) {
-          finish(null, new Error('Không khởi tạo được trình đọc Playlist.'));
-        }
+        let triedStandard = false;
+        const createExtractor = function (useStandard) {
+          destroyExtractorPlayer();
+          const m = document.createElement('div');
+          m.id = 'ytExt_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+          host.appendChild(m);
+          const pVars = {
+            autoplay: 0,
+            mute: 1,
+            controls: 0,
+            listType: 'playlist',
+            list: listId,
+            cb: String(Date.now())
+          };
+          if (window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.origin && window.location.origin !== 'null') {
+            pVars.origin = window.location.origin;
+          }
+          try {
+            ytExtractorPlayer = new YT.Player(m.id, {
+              host: useStandard ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com',
+              width: '200',
+              height: '200',
+              playerVars: pVars,
+              events: {
+                onReady: function (ev) {
+                  try { ev.target.mute(); } catch (e) {}
+                  tryRead(ev.target);
+                  clearInterval(poll);
+                  poll = setInterval(function () { tryRead(ev.target); }, 350);
+                },
+                onStateChange: function (ev) { tryRead(ev.target); },
+                onError: function () {
+                  if (!useStandard && !triedStandard) {
+                    triedStandard = true;
+                    createExtractor(true);
+                    return;
+                  }
+                  finish(null, new Error('Playlist không hỗ trợ tách hoặc đang đặt Riêng tư.'));
+                }
+              }
+            });
+          } catch (e) {
+            finish(null, new Error('Không khởi tạo được trình đọc Playlist.'));
+          }
+        };
+        createExtractor(false);
       });
     }
 
@@ -5677,6 +5706,7 @@
         }
 
         const plEntry = upsertTrackedPlaylist(listId, playlistName, groupMode, customChannel);
+        reconcilePlaylistDeletions(listId, rawIds);
 
         const existingByYtId = {};
         state.videos.forEach(function (v) { if (v.type === 'video' && v.ytId) existingByYtId[v.ytId] = v; });
@@ -5779,26 +5809,61 @@
       });
     }
 
+    // v28: Đồng bộ 2 chiều playlist (thêm video mới + xóa video đã bị gỡ khỏi playlist trên YouTube)
+    function reconcilePlaylistDeletions(listId, remoteIdList) {
+      const remoteSet = {};
+      (remoteIdList || []).forEach(function (id) { if (id) remoteSet[id] = true; });
+      let removedCount = 0;
+      const kept = [];
+      state.videos.forEach(function (v) {
+        if (!v || v.type !== 'video') {
+          kept.push(v);
+          return;
+        }
+        const hasTag = Array.isArray(v.playlistIds) && v.playlistIds.indexOf(listId) !== -1;
+        if (hasTag && !remoteSet[v.ytId]) {
+          removedCount++;
+          v.playlistIds = v.playlistIds.filter(function (id) { return id !== listId; });
+          // Chỉ giữ lại nếu video còn thuộc playlist khác, kênh theo dõi hoặc do bố mẹ tự thêm lẻ
+          if (v.playlistIds.length > 0 || Boolean(v.channelId) || Boolean(v.manualAdded)) {
+            kept.push(v);
+          }
+          return;
+        }
+        kept.push(v);
+      });
+      if (removedCount > 0) {
+        state.videos = kept;
+      }
+      return removedCount;
+    }
+
     async function syncSinglePlaylist(plId, silent) {
-      if (isSyncingPlaylist || isExtractingPlaylist) return 0;
+      if (isSyncingPlaylist || isExtractingPlaylist) return { added: 0, removed: 0 };
       const pl = getTrackedPlaylists().find(function (x) { return x.id === plId; });
-      if (!pl) return 0;
+      if (!pl) return { added: 0, removed: 0 };
       isSyncingPlaylist = true;
       renderManagedPlaylists();
       try {
         const rawIds = await fetchPlaylistVideoIdsViaIframe(pl.listId);
         if (!Array.isArray(rawIds) || rawIds.length === 0) {
           if (!silent) showToast('Không đọc được video từ playlist "' + pl.name + '".', 'error');
-          return 0;
+          return { added: 0, removed: 0 };
         }
+
+        // 1) Gỡ các video đã bị xóa khỏi playlist trên YouTube
+        const removed = reconcilePlaylistDeletions(pl.listId, rawIds);
+
+        // 2) Thêm các video mới và gắn thẻ playlist cho video đã có sẵn
         const existingByYtId = {};
         state.videos.forEach(function (v) { if (v.type === 'video' && v.ytId) existingByYtId[v.ytId] = v; });
 
         const newIds = [];
+        let retagged = 0;
         rawIds.forEach(function (id) {
           if (!id) return;
           if (existingByYtId[id]) {
-            attachPlaylistTagToVideo(existingByYtId[id], pl.listId);
+            if (attachPlaylistTagToVideo(existingByYtId[id], pl.listId)) retagged++;
           } else if (newIds.indexOf(id) === -1) {
             newIds.push(id);
           }
@@ -5832,13 +5897,28 @@
         saveState();
         renderChannelDatalist();
         renderParentVideoList();
+        renderKidView();
+        const modal = document.getElementById('playerModal');
+        if (modal && !modal.classList.contains('hidden')) renderPlayerSidebar(false);
+
+        const nowCount = countPlaylistVideos(pl.listId);
         if (!silent) {
-          showToast(added > 0 ? ('🔄 Đã thêm ' + added + ' video mới vào "' + pl.name + '"!') : ('✅ Playlist "' + pl.name + '" đã cập nhật mới nhất!'), 'success');
+          if (added > 0 && removed > 0) {
+            showToast('🔄 Đã cập nhật "' + pl.name + '": +' + added + ' mới, -' + removed + ' đã xóa (còn ' + nowCount + ' video)!', 'success');
+          } else if (added > 0) {
+            showToast('🔄 Đã thêm ' + added + ' video mới vào "' + pl.name + '" (tổng ' + nowCount + ' video)!', 'success');
+          } else if (removed > 0) {
+            showToast('🗑️ Đã xóa ' + removed + ' video không còn trong "' + pl.name + '" (còn ' + nowCount + ' video)!', 'success');
+          } else if (retagged > 0) {
+            showToast('✅ Đã đồng bộ lại "' + pl.name + '" (' + nowCount + ' video)!', 'success');
+          } else {
+            showToast('✅ Playlist "' + pl.name + '" đã khớp mới nhất (' + nowCount + ' video)!', 'success');
+          }
         }
-        return added;
+        return { added: added, removed: removed };
       } catch (e) {
         if (!silent) showToast('Không thể cập nhật playlist "' + pl.name + '".', 'error');
-        return 0;
+        return { added: 0, removed: 0 };
       } finally {
         isSyncingPlaylist = false;
         renderManagedPlaylists();
@@ -5850,13 +5930,20 @@
       if (isSyncingPlaylist || isExtractingPlaylist || pls.length === 0) return;
       const btn = document.getElementById('syncAllPlaylistsBtn');
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang cập nhật...'; }
-      let total = 0;
+      let totalAdded = 0;
+      let totalRemoved = 0;
       const copy = pls.slice();
       for (let i = 0; i < copy.length; i++) {
-        total += await syncSinglePlaylist(copy[i].id, true);
+        const r = await syncSinglePlaylist(copy[i].id, true);
+        totalAdded += (r && r.added) || 0;
+        totalRemoved += (r && r.removed) || 0;
       }
       if (btn) { btn.disabled = false; btn.textContent = '🔄 Cập nhật tất cả'; }
-      showToast(total > 0 ? ('🔄 Đã thêm ' + total + ' video mới từ các playlist!') : '✅ Tất cả playlist đều đã mới nhất!', 'success');
+      if (totalAdded > 0 || totalRemoved > 0) {
+        showToast('🔄 Đã cập nhật playlist: +' + totalAdded + ' mới, -' + totalRemoved + ' đã xóa!', 'success');
+      } else {
+        showToast('✅ Tất cả playlist đều đã khớp mới nhất!', 'success');
+      }
     }
 
     function askDeletePlaylist(plId) {
@@ -5922,7 +6009,9 @@
         ytId: parsed.ytId,
         url: parsed.url,
         title: title,
-        channel: channel
+        channel: channel,
+        playlistIds: [],
+        manualAdded: true
       });
 
       saveState();
@@ -7062,7 +7151,7 @@
     function exportBackupJson() {
       try {
         const payload = {
-          version: '27',
+          version: '28',
           exportedAt: new Date().toISOString(),
           timerLimitMin: state.timerLimitMin,
           autoPlayNext: state.autoPlayNext,
@@ -7071,7 +7160,7 @@
           videos: state.videos.filter(function (v) { return v.type !== 'local'; })
         };
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v27-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v28-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -7079,7 +7168,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v27-backup.json';
+        a.download = 'kenh-be-xem-v28-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -7196,7 +7285,7 @@
       if (isNativeApp()) {
         document.documentElement.classList.add('is-native-app');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v27 • Ứng dụng iPad độc lập • Chặn quảng cáo & HDMI TV';
+        if (subEl) subEl.textContent = 'Phiên bản v28 • Ứng dụng iPad độc lập • Chặn quảng cáo & HDMI TV';
       }
       loadFsPreference();
       injectWebAppManifest();

@@ -9,7 +9,17 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
         configureAudioSession()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAudioRouteChange),
+            name: AVAudioSession.routeChangeNotification,
+            object: nil
+        )
         return true
+    }
+
+    @objc private func handleAudioRouteChange(_ notification: Notification) {
+        configureAudioSession()
     }
 
     private func configureAudioSession() {
@@ -33,6 +43,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
                 name: "External Display",
                 sessionRole: connectingSceneSession.role
             )
+            config.sceneClass = UIWindowScene.self
             config.delegateClass = ExternalDisplaySceneDelegate.self
             return config
         }
@@ -41,6 +52,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
                 name: "External Display Legacy",
                 sessionRole: connectingSceneSession.role
             )
+            config.sceneClass = UIWindowScene.self
             config.delegateClass = ExternalDisplaySceneDelegate.self
             return config
         }
@@ -48,6 +60,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
             name: "Default Configuration",
             sessionRole: connectingSceneSession.role
         )
+        config.sceneClass = UIWindowScene.self
         config.delegateClass = SceneDelegate.self
         return config
     }

@@ -17,26 +17,57 @@ private final class WeakTVMessageHandler: NSObject, WKScriptMessageHandler {
 }
 
 /// Renders the dedicated full-bleed 16:9 TV experience (Standby / Video-only / Time-Up)
-/// on an HDMI-connected external display, reusing the same 2-layer YouTube ad blocker.
+/// on an HDMI-connected external display, reusing the cached 2-layer YouTube ad blocker.
 final class ExternalDisplayViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
-    private var tvWebView: WKWebView!
+    let instanceID = UUID()
+
+    private var tvWebView: WKWebView?
     private(set) var isPageReady = false
+    private var isTornDown = false
+    private var didStartSetup = false
 
     override var prefersStatusBarHidden: Bool { true }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        setupTVWebView()
-        ExternalDisplayManager.shared.attachTV(self)
+
+        // Defer WKWebView setup onto the next runloop turn so UIKit finishes attaching
+        // the external display scene before WebKit allocates GPU/media surfaces.
+        DispatchQueue.main.async { [weak self] in
+            self?.setupTVWebViewIfNeeded()
+        }
     }
 
     deinit {
-        tvWebView?.configuration.userContentController.removeScriptMessageHandler(forName: "tvBridge")
-        ExternalDisplayManager.shared.detachTV(self)
+        // Never call ExternalDisplayManager or retain self during deinit!
+        // Teardown is performed explicitly from ExternalDisplaySceneDelegate.sceneDidDisconnect.
+        tvWebView?.navigationDelegate = nil
+        tvWebView?.uiDelegate = nil
     }
 
-    private func setupTVWebView() {
+    func teardown() {
+        guard !isTornDown else { return }
+        isTornDown = true
+        isPageReady = false
+
+        if let wv = tvWebView {
+            wv.stopLoading()
+            wv.configuration.userContentController.removeScriptMessageHandler(forName: "tvBridge")
+            wv.navigationDelegate = nil
+            wv.uiDelegate = nil
+            wv.loadHTMLString("", baseURL: nil)
+            wv.removeFromSuperview()
+            tvWebView = nil
+        }
+    }
+
+    private func setupTVWebViewIfNeeded() {
+        guard !didStartSetup, !isTornDown else { return }
+        didStartSetup = true
+
+        ExternalDisplayManager.shared.attachTV(self)
+
         let contentController = WKUserContentController()
 
         // Same Layer 2 YouTube Ad Blocker for all frames on TV
@@ -57,8 +88,8 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.defaultWebpagePreferences.preferredContentMode = .recommended
 
-        let wv = WKWebView(frame: view.bounds, configuration: config)
-        wv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        let wv = WKWebView(frame: .zero, configuration: config)
+        wv.translatesAutoresizingMaskIntoConstraints = false
         wv.navigationDelegate = self
         wv.uiDelegate = self
         wv.isOpaque = false
@@ -70,6 +101,12 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
         wv.isUserInteractionEnabled = false
 
         view.addSubview(wv)
+        NSLayoutConstraint.activate([
+            wv.topAnchor.constraint(equalTo: view.topAnchor),
+            wv.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            wv.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            wv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
         self.tvWebView = wv
 
         let group = DispatchGroup()
@@ -89,22 +126,23 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
         }
 
         group.notify(queue: .main) { [weak self] in
-            guard let self = self else { return }
+            guard let self = self, !self.isTornDown, let webView = self.tvWebView else { return }
             if let rules = compiledRules {
-                self.tvWebView.configuration.userContentController.add(rules)
+                webView.configuration.userContentController.add(rules)
             }
             let req = URLRequest(url: tvURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-            self.tvWebView.load(req)
+            webView.load(req)
         }
     }
 
     func dispatchCommand(_ payload: [String: Any]) {
+        guard !isTornDown, let webView = tvWebView else { return }
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else {
             return
         }
         let js = "if (window.__handleTVCommand) { window.__handleTVCommand(\(json)); }"
-        tvWebView?.evaluateJavaScript(js, completionHandler: nil)
+        webView.evaluateJavaScript(js, completionHandler: nil)
     }
 
     // MARK: - WKScriptMessageHandler
@@ -113,13 +151,14 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage
     ) {
-        guard message.name == "tvBridge",
+        guard !isTornDown,
+              message.name == "tvBridge",
               let body = message.body as? [String: Any] else {
             return
         }
         if let event = body["event"] as? String, event == "ready" {
             isPageReady = true
-            ExternalDisplayManager.shared.markTVReady(self)
+            ExternalDisplayManager.shared.markTVReady(instanceID: instanceID)
             return
         }
         ExternalDisplayManager.shared.forwardEventToIPad(body)
@@ -132,7 +171,7 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
-        guard let url = navigationAction.request.url else {
+        guard !isTornDown, let url = navigationAction.request.url else {
             decisionHandler(.cancel)
             return
         }
@@ -173,6 +212,7 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard !isTornDown else { return }
         isPageReady = false
         LocalWebServer.shared.ensureRunning()
         let req = URLRequest(url: LocalWebServer.shared.tvURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
