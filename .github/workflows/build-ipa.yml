@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v32.ipa
+          rm -rf Payload KenhBeXem-v33.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v32.ipa Payload
-          ls -lh KenhBeXem-v32.ipa
+          zip -qry KenhBeXem-v33.ipa Payload
+          ls -lh KenhBeXem-v33.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v32-IPA
-          path: KenhBeXem-v32.ipa
+          name: KenhBeXem-v33-IPA
+          path: KenhBeXem-v33.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v32-latest"
+          TAG="v33-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v32.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v33.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v32.ipa \
-              --title "Kênh Bé Xem v32 (iPad/iPhone TrollStore)" \
-              --notes "Bản v32: Thống nhất toàn app 2 cụm từ Kênh Bố Mẹ & Kênh Của Bé; thanh Watch Progress đỏ áp dụng cho cả thẻ Đề xuất YouTube (cả 2 kênh) và tự động phát tiếp video Đề xuất ở Kênh Bố Mẹ; nút quay về Xem Kênh Bố Mẹ / Xem Kênh Của Bé đặt cạnh nhau có icon mũi tên return trong Cài đặt; bấm tên video trong bảng chi tiết Báo cáo mở thẳng Player từ mốc đầu đoạn đã xem (pStart) và quay lại tab Báo cáo khi đóng; đồ thị Báo cáo nâng cấp Color Heatmap trực quan (Lịch 30 ngày, Cột 30 ngày & Chi tiết 24h)."
+            gh release create "$TAG" KenhBeXem-v33.ipa \
+              --title "Kênh Bé Xem v33 (iPad/iPhone TrollStore)" \
+              --notes "Bản v33: Nâng cấp bảng màu Pastel 4 tông dịu mắt cho toàn bộ đồ thị Heatmap Báo cáo; gỡ dải chọn giờ rườm rà và tự động làm mờ (fade-out) các phiên ngoài khung giờ khi bấm vào cột biểu đồ 24h; đồng bộ hành vi vuốt đa nhiệm (Kịch bản B: ẩn app tạm dừng, quay lại tự động phát tiếp ngay trên cả Kênh Của Bé & Kênh Bố Mẹ); thêm cụm nút nổi lên đầu/xuống cuối trang cho mọi thẻ lọc; thêm nút làm mới & tải thêm Đề xuất YouTube ngay trong cột cuộn Player đồng bộ trực tiếp với màn hình chính."
           fi

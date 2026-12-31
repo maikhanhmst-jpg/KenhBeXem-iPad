@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v32)</title>
+  <title>Kênh Bé Xem (v33)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2387,14 +2387,17 @@
       cursor: default;
       pointer-events: none;
     }
-    /* v32: True Color Heatmap Scale (Cool -> Warm -> Hot) */
-    .report-cal-cell.lv-1 { background: #fef08a; color: #713f12; }
-    .report-cal-cell.lv-2 { background: #fdba74; color: #7c2d12; }
-    .report-cal-cell.lv-3 { background: #f97316; color: #ffffff; }
-    .report-cal-cell.lv-4 { background: #dc2626; color: #ffffff; }
+    /* v33: Soft Pastel 4-Column Color Heatmap (Cách 1 từ bảng màu tham chiếu) */
+    .report-cal-cell {
+      background: #eef4fb;
+    }
+    .report-cal-cell.lv-1 { background: #b5e0c8; color: #1b5e3c; }
+    .report-cal-cell.lv-2 { background: #80b4d8; color: #0f3a5d; }
+    .report-cal-cell.lv-3 { background: #f3d8b0; color: #6b4712; }
+    .report-cal-cell.lv-4 { background: #ffd5d5; color: #8c2f2f; }
     .report-cal-cell.selected {
-      border-color: #0f172a;
-      box-shadow: 0 0 0 2.5px rgba(15, 23, 42, 0.24);
+      border-color: #1f78b4;
+      box-shadow: 0 0 0 2.5px rgba(31, 120, 180, 0.24);
     }
     .report-heat-legend {
       display: flex;
@@ -2416,29 +2419,112 @@
       height: 14px;
       border-radius: 4px;
       display: inline-block;
-      border: 1px solid rgba(15, 23, 42, 0.1);
+      border: 1px solid rgba(31, 120, 180, 0.16);
     }
-    .report-24h-heatstrip {
-      display: grid;
-      grid-template-columns: repeat(24, 1fr);
-      gap: 3px;
-      margin-top: 8px;
-      padding: 6px;
-      border-radius: 10px;
-      background: var(--surface-alt);
+    .report-session-row {
+      transition: opacity 0.18s ease, filter 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+    .report-session-row.dimmed {
+      opacity: 0.30;
+      filter: grayscale(0.92);
+    }
+    .report-session-row.in-hour {
+      border-color: #1f78b4;
+      box-shadow: inset 3px 0 0 #1f78b4;
+    }
+    .report-callout-clear {
       border: 1px solid var(--border);
+      background: #ffffff;
+      color: #475569;
+      border-radius: 8px;
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
     }
-    .report-24h-cell {
-      height: 18px;
-      border-radius: 4px;
-      border: 1.5px solid transparent;
+
+    /* v33: Floating Quick-Scroll (Đầu trang / Cuối trang) trên màn hình chính */
+    .quick-scroll-fab {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right, 0px));
+      bottom: max(18px, env(safe-area-inset-bottom, 0px));
+      z-index: 42;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: opacity 0.25s ease, transform 0.2s ease;
+    }
+    .quick-scroll-fab.is-idle {
+      opacity: 0.48;
+    }
+    .quick-scroll-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(15, 36, 56, 0.16);
+      background: rgba(255, 255, 255, 0.88);
+      color: #1e3a5f;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 6px 18px rgba(15, 36, 56, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
       padding: 0;
+      touch-action: manipulation;
+      transition: transform 0.12s ease, opacity 0.18s ease, background 0.18s ease;
     }
-    .report-24h-cell.selected {
-      border-color: #0f172a;
-      transform: scale(1.1);
+    .quick-scroll-btn:active {
+      transform: scale(0.92);
     }
+    .quick-scroll-btn.at-edge {
+      opacity: 0.34;
+    }
+    body.parent-watch-mode .quick-scroll-btn {
+      background: rgba(19, 29, 51, 0.86);
+      border-color: rgba(148, 163, 184, 0.28);
+      color: #e2e8f0;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    /* v33: Nút Refresh & Tải thêm Đề xuất ngay trong cột cuộn Player */
+    .ps-head-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+    .ps-refresh-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      background: rgba(37, 99, 235, 0.26);
+      color: #e0f2fe;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .ps-refresh-btn:active { transform: scale(0.95); }
+    .ps-refresh-btn:disabled { opacity: 0.6; cursor: default; }
+    .ps-load-more-btn {
+      width: 100%;
+      margin-top: 6px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .ps-load-more-btn:disabled { opacity: 0.55; }
     .report-session-link {
       display: inline-flex;
       align-items: center;
@@ -2610,7 +2696,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v32</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v33</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -2651,6 +2737,24 @@
         <button type="button" class="btn btn-primary" onclick="openParentManageFromHeader()">⚙️ Quản lý &amp; Thêm video</button>
       </div>
     </main>
+
+    <!-- v33: Nút về nhanh đầu trang / cuối trang cho tất cả thẻ lọc (cả 2 Kênh) -->
+    <div id="quickScrollFab" class="quick-scroll-fab hidden" aria-label="Cuộn nhanh trang">
+      <button id="quickScrollTopBtn" type="button" class="quick-scroll-btn" onclick="scrollHomeToTop()" aria-label="Lên đầu trang" title="Lên đầu trang">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="5" y1="5" x2="19" y2="5"></line>
+          <polyline points="6 14 12 8 18 14"></polyline>
+          <line x1="12" y1="8" x2="12" y2="20"></line>
+        </svg>
+      </button>
+      <button id="quickScrollBotBtn" type="button" class="quick-scroll-btn" onclick="scrollHomeToBottom()" aria-label="Xuống cuối trang" title="Xuống cuối trang">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="5" y1="19" x2="19" y2="19"></line>
+          <polyline points="6 10 12 16 18 10"></polyline>
+          <line x1="12" y1="4" x2="12" y2="16"></line>
+        </svg>
+      </button>
+    </div>
   </div>
 
   <!-- ==================== FULLSCREEN PLAYER MODAL ==================== -->
@@ -2752,7 +2856,10 @@
     <aside id="playerSidebar" aria-label="Danh sách video">
       <div class="ps-head">
         <div class="ps-head-title">📺 Video tiếp theo <span id="psCount" class="ps-count"></span></div>
-        <button type="button" class="ps-close-btn" onclick="togglePlayerSidebar(false)" aria-label="Thu gọn danh sách">⟩</button>
+        <div class="ps-head-actions">
+          <button id="psRefreshDiscoverBtn" type="button" class="ps-refresh-btn hidden" onclick="refreshDiscoverFeed(true)" aria-label="Làm mới video đề xuất">🔄 Mới</button>
+          <button type="button" class="ps-close-btn" onclick="togglePlayerSidebar(false)" aria-label="Thu gọn danh sách">⟩</button>
+        </div>
       </div>
       <div id="psChips" class="ps-chips"></div>
       <div id="psList" class="ps-list"></div>
@@ -2775,7 +2882,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v32 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v33 • Lưu cục bộ trên thiết bị</p>
         </div>
         <div class="parent-header-actions">
           <button id="btnReturnParentHome" type="button" class="btn btn-return-home btn-return-parent" onclick="openParentWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Bố Mẹ</span></button>
@@ -3074,16 +3181,16 @@
           <div class="report-heat-legend" aria-label="Chú thích màu mật độ xem">
             <span>Mật độ xem: Ít</span>
             <span class="report-heat-swatches">
-              <span class="report-heat-swatch" style="background:#f1f5f9;" title="Chưa xem"></span>
-              <span class="report-heat-swatch" style="background:#fef08a;" title="Ít"></span>
-              <span class="report-heat-swatch" style="background:#fdba74;" title="Trung bình"></span>
-              <span class="report-heat-swatch" style="background:#f97316;" title="Nhiều"></span>
-              <span class="report-heat-swatch" style="background:#dc2626;" title="Rất nhiều"></span>
+              <span class="report-heat-swatch" style="background:#eef4fb;" title="Chưa xem"></span>
+              <span class="report-heat-swatch" style="background:#b5e0c8;" title="Ít"></span>
+              <span class="report-heat-swatch" style="background:#80b4d8;" title="Trung bình"></span>
+              <span class="report-heat-swatch" style="background:#f3d8b0;" title="Nhiều"></span>
+              <span class="report-heat-swatch" style="background:#ffd5d5;" title="Rất nhiều"></span>
             </span>
             <span>Nhiều</span>
           </div>
           <div style="margin-top:6px; font-size:11.5px; font-weight:700; color:var(--muted);">
-            💡 Chạm vào ngày bất kỳ để xem Heatmap 24h và chạm tên video bên dưới để mở lại đúng đoạn đã xem.
+            💡 Chạm vào ngày bất kỳ để xem biểu đồ 24h; chạm cột giờ để làm nổi bật phiên xem trong khung giờ đó; chạm tên video để mở lại đúng đoạn đã xem.
           </div>
         </div>
 
@@ -3093,7 +3200,6 @@
             <span id="reportDayTotalPill" class="storage-pill">00h 00p 00s</span>
           </div>
           <div id="reportDayChartWrap" class="report-svg-wrap"></div>
-          <div id="report24hHeatStrip" class="report-24h-heatstrip" aria-label="Heatmap mật độ xem 24 giờ"></div>
           <div id="reportHourCallout" class="report-hour-callout hidden"></div>
           <div id="reportSessionList" class="report-session-list"></div>
         </div>
@@ -3299,9 +3405,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v32';
+    const STORAGE_KEY = 'kenh_be_xem_state_v33';
     const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v32',
       'kenh_be_xem_state_v31',
       'kenh_be_xem_state_v30',
       'kenh_be_xem_state_v29',
@@ -3413,6 +3520,12 @@
     let reportSelectedDateKey = '';
     let reportSelectedHour = -1;
     let reportReturnContext = null; // v32: { active: true, audience, dateKey } when opened from Watch Report
+    // v33: Multitasking background/foreground unified Scenario B state + Quick-Scroll FAB state
+    let wasPlayingBeforeBackground = false;
+    let isAppInBackground = false;
+    let pendingRelockKidDiscover = false;
+    let bgResumeRetryTimer = null;
+    let quickScrollIdleTimer = null;
 
     // YouTube IFrame API state
     let ytApiInjected = false;
@@ -4692,8 +4805,8 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Kênh Bố Mẹ <span class="v-badge">v32</span>'
-          : 'Kênh Của Bé <span class="v-badge">v32</span>';
+          ? 'Kênh Bố Mẹ <span class="v-badge">v33</span>'
+          : 'Kênh Của Bé <span class="v-badge">v33</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
@@ -4860,6 +4973,7 @@
         }
         gridEl.appendChild(card);
       });
+      requestAnimationFrame(updateQuickScrollFab);
     }
 
     // ==================== v30: YOUTUBE DISCOVER + SEARCH + ADD TO PLAYLIST/CHANNEL ====================
@@ -4940,6 +5054,8 @@
         ds.continuation = '';
       }
       renderKidView();
+      const modalPre = document.getElementById('playerModal');
+      if (modalPre && !modalPre.classList.contains('hidden')) renderPlayerSidebar(false);
 
       try {
         let endpoint = '/api/yt/discover';
@@ -4951,7 +5067,12 @@
           body = { audience: aud, token: ds.continuation, mode: ds.mode || 'next' };
         } else {
           if (append) ds.seedIdx = (ds.seedIdx || 0) + 1;
-          body = { audience: aud, seeds: pickDiscoverSeeds(aud, ds.seedIdx) };
+          let seeds = pickDiscoverSeeds(aud, ds.seedIdx);
+          if (!append && ds.overrideSeed && /^[a-zA-Z0-9_-]{11}$/.test(ds.overrideSeed)) {
+            seeds = [ds.overrideSeed].concat(seeds.filter(function (x) { return x !== ds.overrideSeed; })).slice(0, 3);
+            ds.overrideSeed = '';
+          }
+          body = { audience: aud, seeds: seeds };
         }
 
         const res = await fetch(endpoint, {
@@ -5028,10 +5149,31 @@
       loadDiscoverFeed(false);
     }
 
-    function refreshDiscoverFeed() {
+    function refreshDiscoverFeed(fromPlayer) {
       const ds = getDiscoverState(watchAudience);
+      if (ds.loading) return;
       ds.continuation = '';
-      if (!ds.query) ds.seedIdx = (ds.seedIdx || 0) + 1;
+      if (fromPlayer) {
+        // Clear keyword search when refreshing fresh Discover recommendations from Player
+        if (ds.query) {
+          ds.query = '';
+          const inp = document.getElementById('discoverSearchInput');
+          if (inp) inp.value = '';
+        }
+        const curYtId = (currentPlayingItem && currentPlayingItem.type === 'video' && currentPlayingItem.ytId) ? currentPlayingItem.ytId : '';
+        if (curYtId && ds.lastUsedPlayerSeed !== curYtId) {
+          ds.overrideSeed = curYtId;
+          ds.lastUsedPlayerSeed = curYtId;
+        } else {
+          ds.overrideSeed = '';
+          ds.seedIdx = (ds.seedIdx || 0) + 1;
+        }
+        const psList = document.getElementById('psList');
+        if (psList) psList.scrollTop = 0;
+      } else {
+        ds.overrideSeed = '';
+        if (!ds.query) ds.seedIdx = (ds.seedIdx || 0) + 1;
+      }
       loadDiscoverFeed(false);
     }
 
@@ -6667,7 +6809,7 @@
       }
     }
 
-    // v32: Color Heatmap Helper (5 thermal levels: slate -> yellow -> peach -> orange -> red)
+    // v33: Soft Pastel 4-Column Color Heatmap Helper (Cách 1 từ bảng màu tham chiếu)
     function getReportHeatLevel(sec, maxSec) {
       if (!sec || sec <= 0 || !maxSec || maxSec <= 0) return 0;
       const ratio = sec / maxSec;
@@ -6678,8 +6820,8 @@
     }
 
     function getReportHeatColor(sec, maxSec) {
-      const palette = ['#e2e8f0', '#facc15', '#fb923c', '#f97316', '#dc2626'];
-      return palette[getReportHeatLevel(sec, maxSec)] || '#e2e8f0';
+      const palette = ['#eef4fb', '#b5e0c8', '#80b4d8', '#f3d8b0', '#f4b2b2'];
+      return palette[getReportHeatLevel(sec, maxSec)] || '#eef4fb';
     }
 
     function switchReportAudience(aud) {
@@ -6863,7 +7005,7 @@
         [0, 0.5, 1].forEach(function (frac) {
           const y = padT + plotH - frac * plotH;
           const mVal = Math.round(maxMin * frac);
-          gridLines += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (svgW - padR) + '" y2="' + y.toFixed(1) + '" stroke="#cbd5e1" stroke-dasharray="3,3" stroke-width="1"/>';
+          gridLines += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (svgW - padR) + '" y2="' + y.toFixed(1) + '" stroke="#e2e8f0" stroke-dasharray="3,3" stroke-width="1"/>';
           gridLines += '<text x="' + (padL - 6) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="10.5" font-weight="700" fill="#64748b">' + mVal + 'p</text>';
         });
 
@@ -6878,14 +7020,14 @@
           const y = padT + plotH - h;
           const isSel = k === reportSelectedDateKey;
           const fill = getReportHeatColor(sec, maxDaySec);
-          const strokeAttr = isSel ? ' stroke="#0f172a" stroke-width="2"' : '';
+          const strokeAttr = isSel ? ' stroke="#1f78b4" stroke-width="2"' : '';
           barsHtml += '<g style="cursor:pointer" onclick="selectReportDate(\'' + k + '\')">';
           barsHtml += '<rect x="' + (padL + idx * step).toFixed(1) + '" y="' + padT + '" width="' + step.toFixed(1) + '" height="' + (plotH + padB) + '" fill="transparent"/>';
-          barsHtml += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3.5" fill="' + fill + '"' + strokeAttr + '/>';
+          barsHtml += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="4" fill="' + fill + '"' + strokeAttr + '/>';
           if (idx === 0 || idx === 29 || idx % 5 === 0 || isSel) {
             const dt = parseDateKeyLocal(k);
             const lbl = dt.getDate() + '/' + (dt.getMonth() + 1);
-            barsHtml += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (svgH - 8) + '" text-anchor="middle" font-size="10" font-weight="' + (isSel ? '900' : '700') + '" fill="' + (isSel ? '#ea580c' : '#64748b') + '">' + lbl + '</text>';
+            barsHtml += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (svgH - 8) + '" text-anchor="middle" font-size="10" font-weight="' + (isSel ? '900' : '700') + '" fill="' + (isSel ? '#1f78b4' : '#64748b') + '">' + lbl + '</text>';
           }
           barsHtml += '</g>';
         });
@@ -6963,14 +7105,13 @@
       [0, 0.5, 1].forEach(function (frac) {
         const y = padT + plotH - frac * plotH;
         const mVal = Math.round(maxMin * frac);
-        gridHtml += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (svgW - padR) + '" y2="' + y.toFixed(1) + '" stroke="#cbd5e1" stroke-dasharray="3,3" stroke-width="1"/>';
+        gridHtml += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (svgW - padR) + '" y2="' + y.toFixed(1) + '" stroke="#e2e8f0" stroke-dasharray="3,3" stroke-width="1"/>';
         gridHtml += '<text x="' + (padL - 6) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="10.5" font-weight="700" fill="#64748b">' + mVal + 'p</text>';
       });
 
       const step = plotW / 24;
       const barW = Math.max(10, step - 6);
       let barsHtml = '';
-      let stripHtml = '';
       for (let h = 0; h < 24; h++) {
         const sec = hourly[h];
         const barH = sec > 0 ? Math.max(4, ((sec / 60) / maxMin) * plotH) : 2;
@@ -6978,17 +7119,14 @@
         const y = padT + plotH - barH;
         const isSel = h === reportSelectedHour;
         const fill = getReportHeatColor(sec, maxHourSec);
-        const strokeAttr = isSel ? ' stroke="#0f172a" stroke-width="2"' : '';
+        const strokeAttr = isSel ? ' stroke="#1f78b4" stroke-width="2"' : '';
         barsHtml += '<g style="cursor:pointer" onclick="selectReportHour(' + h + ')">';
         barsHtml += '<rect x="' + (padL + h * step).toFixed(1) + '" y="' + padT + '" width="' + step.toFixed(1) + '" height="' + (plotH + padB) + '" fill="transparent"/>';
-        barsHtml += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + barH.toFixed(1) + '" rx="3.5" fill="' + fill + '"' + strokeAttr + '/>';
+        barsHtml += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + barH.toFixed(1) + '" rx="4" fill="' + fill + '"' + strokeAttr + '/>';
         if (h % 3 === 0 || h === 23 || isSel) {
-          barsHtml += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (svgH - 7) + '" text-anchor="middle" font-size="10" font-weight="' + (isSel ? '900' : '700') + '" fill="' + (isSel ? '#0f172a' : '#64748b') + '">' + String(h).padStart(2, '0') + 'h</text>';
+          barsHtml += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (svgH - 7) + '" text-anchor="middle" font-size="10" font-weight="' + (isSel ? '900' : '700') + '" fill="' + (isSel ? '#1f78b4' : '#64748b') + '">' + String(h).padStart(2, '0') + 'h</text>';
         }
         barsHtml += '</g>';
-
-        const stripBg = sec > 0 ? fill : '#f1f5f9';
-        stripHtml += '<button type="button" class="report-24h-cell' + (isSel ? ' selected' : '') + '" style="background:' + stripBg + ';" title="' + String(h).padStart(2, '0') + 'h: ' + formatDurationHMS(sec) + '" aria-label="Khung ' + h + ' giờ" onclick="selectReportHour(' + h + ')"></button>';
       }
 
       const dayChartWrap = document.getElementById('reportDayChartWrap');
@@ -6998,28 +7136,33 @@
             gridHtml + barsHtml +
           '</svg>';
       }
-      const stripEl = document.getElementById('report24hHeatStrip');
-      if (stripEl) stripEl.innerHTML = stripHtml;
 
+      const hasHourFilter = reportSelectedHour >= 0 && reportSelectedHour <= 23;
       const calloutEl = document.getElementById('reportHourCallout');
       if (calloutEl) {
-        if (reportSelectedHour >= 0 && reportSelectedHour <= 23) {
+        if (hasHourFilter) {
           const hSec = hourly[reportSelectedHour] || 0;
           const hStr = String(reportSelectedHour).padStart(2, '0') + ':00 – ' + String((reportSelectedHour + 1) % 24).padStart(2, '0') + ':00';
-          calloutEl.innerHTML = '<span>⏱ Khung giờ <strong>' + hStr + '</strong></span><span>' + formatDurationHMS(hSec) + '</span>';
+          calloutEl.innerHTML =
+            '<span>⏱ Khung giờ <strong>' + hStr + '</strong>: <strong>' + formatDurationHMS(hSec) + '</strong></span>' +
+            '<button type="button" class="report-callout-clear" onclick="selectReportHour(-1)">✕ Hiện tất cả</button>';
           calloutEl.classList.remove('hidden');
         } else {
           calloutEl.classList.add('hidden');
         }
       }
 
-      // Session list (exact start–end timestamps + segment range + clickable video title -> open at pStart)
+      // Session list: ALWAYS show all sessions & total count; fade-out (grey out) sessions outside selected hour!
       const listEl = document.getElementById('reportSessionList');
       if (!listEl) return;
       if (dayObj.sessions.length === 0) {
         listEl.innerHTML = '<div style="text-align:center; padding:18px 10px; font-size:13px; font-weight:700; color:var(--muted);">Chưa có dữ liệu xem video trong ngày này.</div>';
         return;
       }
+      const dayStartSec = Math.floor(new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), 0, 0, 0, 0).getTime() / 1000);
+      const selHourStart = hasHourFilter ? (dayStartSec + reportSelectedHour * 3600) : 0;
+      const selHourEnd = hasHourFilter ? (selHourStart + 3600) : 0;
+
       const rows = [];
       for (let origIdx = dayObj.sessions.length - 1; origIdx >= 0; origIdx--) {
         const s = dayObj.sessions[origIdx];
@@ -7031,8 +7174,14 @@
           const pEndVal = (typeof s.pEnd === 'number' && s.pEnd > s.pStart) ? s.pEnd : (s.pStart + s.sec);
           segBadge = '<span class="report-seg-tag">📍 ' + formatMediaTime(s.pStart) + ' → ' + formatMediaTime(pEndVal) + '</span>';
         }
+        let rowCls = 'report-session-row';
+        if (hasHourFilter) {
+          const sEndEff = Math.max(s.s + 1, s.e || (s.s + s.sec));
+          const inHour = Math.min(sEndEff, selHourEnd) > Math.max(s.s, selHourStart);
+          rowCls += inHour ? ' in-hour' : ' dimmed';
+        }
         rows.push(
-          '<div class="report-session-row">' +
+          '<div class="' + rowCls + '">' +
             '<div class="report-session-left">' +
               '<div class="report-session-time">🕒 ' + rangeStr + tvBadge + segBadge + '</div>' +
               '<button type="button" class="report-session-link' + (isPar ? ' is-parent' : '') + '" onclick="openVideoFromWatchReport(\'' + dateKey + '\', ' + origIdx + ')">' +
@@ -7669,6 +7818,7 @@
       }
 
       document.getElementById('playerModal').classList.remove('hidden');
+      updateQuickScrollFab();
       setPlayerBackdrop(true);
       lastModalBoxKey = '';
       updateLockedPlayerSafeTop(true);
@@ -7859,11 +8009,23 @@
         window.scrollTo(0, 0);
         return;
       }
-      // v31/v32: Refresh home thumbnails immediately so red watch progress bars reflect latest position
+      wasPlayingBeforeBackground = false;
+      clearTimeout(bgResumeRetryTimer);
+      if (pendingRelockKidDiscover && !isParentWatchMode()) {
+        pendingRelockKidDiscover = false;
+        if (kidDiscoverUnlocked) {
+          kidDiscoverUnlocked = false;
+          if (getActiveChannelFor('kid') === 'DISCOVER') {
+            setActiveChannelFor('kid', 'ALL');
+          }
+        }
+      }
+      // v31/v32/v33: Refresh home thumbnails immediately so red watch progress bars & quick-scroll FAB reflect latest state
       const pvEl = document.getElementById('parentView');
       if (!pvEl || pvEl.classList.contains('hidden')) {
         renderKidView();
       }
+      updateQuickScrollFab();
     }
 
     // ==================== v26: CỘT DANH SÁCH VIDEO TRONG TRÌNH PHÁT ====================
@@ -7949,11 +8111,25 @@
       channels.forEach(function (ch) { mk(ch, ch, false); });
       chipsEl.classList.remove('hidden');
 
+      const isDiscSidebar = curFilter === 'DISCOVER';
+      const dsSide = isDiscSidebar ? getDiscoverState(watchAudience) : null;
+      const refBtn = document.getElementById('psRefreshDiscoverBtn');
+      if (refBtn) {
+        refBtn.classList.toggle('hidden', !isDiscSidebar);
+        if (isDiscSidebar && dsSide) {
+          refBtn.disabled = Boolean(dsSide.loading);
+          refBtn.textContent = dsSide.loading ? '⏳ Đang tải...' : '🔄 Mới';
+        }
+      }
+
       const list = getFilteredVideos();
       if (countEl) countEl.textContent = String(list.length);
       listEl.innerHTML = '';
       if (list.length === 0) {
-        listEl.innerHTML = '<div class="ps-empty">Chưa có video nào trong mục này.</div>';
+        const emptyMsg = (isDiscSidebar && dsSide && dsSide.loading)
+          ? '⏳ Đang tải video đề xuất mới từ YouTube...'
+          : ((isDiscSidebar && dsSide && dsSide.error) ? escapeHtml(dsSide.error) : 'Chưa có video nào trong mục này.');
+        listEl.innerHTML = '<div class="ps-empty">' + emptyMsg + '</div>';
         return;
       }
 
@@ -7996,6 +8172,17 @@
           '</div>';
         listEl.appendChild(btn);
       });
+
+      // v33: Add "Tải thêm đề xuất" button at bottom of sidebar list in Discover tab
+      if (isDiscSidebar && dsSide && (dsSide.continuation || !dsSide.query)) {
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'ps-load-more-btn';
+        moreBtn.disabled = Boolean(dsSide.loading);
+        moreBtn.textContent = dsSide.loading ? '⏳ Đang tải thêm...' : '⬇ Tải thêm đề xuất';
+        moreBtn.onclick = function () { loadMoreDiscoverVideos(); };
+        listEl.appendChild(moreBtn);
+      }
 
       if (scrollToActive) {
         requestAnimationFrame(scrollPlayerSidebarToActive);
@@ -8417,34 +8604,185 @@
       window.scrollTo(0, 0);
     }
 
-    // v30: Keep exact current state when backgrounding/locking screen in Parent Watch Mode
-    // (both with AND without HDMI!). Always save Parent playback progress safely.
-    window.__onAppLifecycle = function (event) {
-      if (event === 'background') {
-        saveWatchProgress(true);
-        if (isExternalDisplayConnected && tvIsPlaying) {
-          wtStartOrTick(true);
-        } else {
-          wtStopAndFlush();
+    // v33: Unified Multitasking Lifecycle (Kịch bản B) for BOTH Kênh Của Bé & Kênh Bố Mẹ:
+    // - Swipe out to multitasking (when NOT casting to HDMI TV) -> cleanly pause playback & remember whether it was playing.
+    // - Return to app -> ALWAYS auto-resume immediately if it was playing before swipe-out (1st, 2nd, Nth time identically!),
+    //   and NEVER accidentally auto-resume if the user had manually paused beforehand!
+    function playActivePlayerNow() {
+      if (!currentPlayingItem || isExternalDisplayConnected) return;
+      if (isCurrentLocal()) {
+        const vid = document.getElementById('localVideoEl');
+        if (vid && vid.paused && !vid.ended) {
+          vid.play().catch(function () {});
         }
-        if (!isParentWatchMode()) {
-          if (kidDiscoverUnlocked) {
+        return;
+      }
+      if (ytPlayer && typeof ytPlayer.playVideo === 'function') {
+        try { ytPlayer.playVideo(); } catch (e) {}
+      }
+    }
+
+    function pauseActivePlayerNow() {
+      if (!currentPlayingItem || isExternalDisplayConnected) return;
+      if (isCurrentLocal()) {
+        const vid = document.getElementById('localVideoEl');
+        if (vid && !vid.paused) {
+          try { vid.pause(); } catch (e) {}
+        }
+        return;
+      }
+      if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+        try { ytPlayer.pauseVideo(); } catch (e) {}
+      }
+    }
+
+    function handleEnterAppBackground() {
+      saveWatchProgress(true);
+      if (isExternalDisplayConnected && tvIsPlaying) {
+        wtStartOrTick(true);
+      } else {
+        wtStopAndFlush();
+      }
+
+      const modal = document.getElementById('playerModal');
+      const playerOpen = Boolean(currentPlayingItem && modal && !modal.classList.contains('hidden'));
+
+      if (!isAppInBackground) {
+        isAppInBackground = true;
+        clearTimeout(bgResumeRetryTimer);
+        if (playerOpen && !isExternalDisplayConnected) {
+          wasPlayingBeforeBackground = Boolean((isPlayerCurrentlyPlaying() || isPlaybackActive) && !userPausedManually);
+          pauseActivePlayerNow();
+        } else {
+          wasPlayingBeforeBackground = false;
+        }
+      }
+
+      if (!isParentWatchMode()) {
+        if (kidDiscoverUnlocked) {
+          if (playerOpen) {
+            // Defer locking Discover until player closes so we don't mutate DOM behind active player
+            pendingRelockKidDiscover = true;
+          } else {
             kidDiscoverUnlocked = false;
             if (getActiveChannelFor('kid') === 'DISCOVER') {
               setActiveChannelFor('kid', 'ALL');
               renderKidView();
             }
           }
-          syncKidTimerFromWallClock();
-          saveState();
         }
+        syncKidTimerFromWallClock();
+        // When app is minimized and NOT casting to TV, freeze wall-clock countdown until user returns
+        if (!isExternalDisplayConnected) {
+          kidTimerDeadlineMs = 0;
+        }
+        saveState();
+      }
+    }
+
+    function handleReturnAppForeground() {
+      const returningFromBg = isAppInBackground;
+      isAppInBackground = false;
+      clearTimeout(bgResumeRetryTimer);
+
+      if (!isParentWatchMode()) {
+        if (state.timerRunning && !state.timerLocked && state.remainingSec > 0 && !kidTimerDeadlineMs) {
+          kidTimerDeadlineMs = Date.now() + Math.max(0, state.remainingSec) * 1000;
+        }
+        syncKidTimerFromWallClock();
+        updateTimerUI();
+      }
+
+      const modal = document.getElementById('playerModal');
+      const playerOpen = Boolean(currentPlayingItem && modal && !modal.classList.contains('hidden'));
+      if (!playerOpen || isExternalDisplayConnected) {
+        wasPlayingBeforeBackground = false;
+        return;
+      }
+
+      if (wasPlayingBeforeBackground) {
+        wasPlayingBeforeBackground = false;
+        if (!isParentWatchMode() && (state.timerLocked || state.remainingSec <= 0)) {
+          return;
+        }
+        userPausedManually = false;
+        playActivePlayerNow();
+        // Second gentle check after WebKit finishes waking up from background suspension
+        bgResumeRetryTimer = setTimeout(function () {
+          const m = document.getElementById('playerModal');
+          if (!isAppInBackground && currentPlayingItem && m && !m.classList.contains('hidden') && !userPausedManually && !isPlayerCurrentlyPlaying()) {
+            playActivePlayerNow();
+          }
+        }, 280);
+      } else if (returningFromBg && userPausedManually) {
+        // Guard against iOS AVAudioSession auto-resuming a video the user explicitly paused!
+        bgResumeRetryTimer = setTimeout(function () {
+          const m = document.getElementById('playerModal');
+          if (!isAppInBackground && currentPlayingItem && m && !m.classList.contains('hidden') && userPausedManually && isPlayerCurrentlyPlaying()) {
+            pauseActivePlayerNow();
+          }
+        }, 240);
+      }
+    }
+
+    window.__onAppLifecycle = function (event) {
+      if (event === 'background') {
+        handleEnterAppBackground();
       } else if (event === 'foreground' || event === 'active') {
-        if (!isParentWatchMode()) {
-          syncKidTimerFromWallClock();
-          updateTimerUI();
-        }
+        handleReturnAppForeground();
       }
     };
+
+    // ==================== v33: FLOATING QUICK-SCROLL (ĐẦU TRANG / CUỐI TRANG) ====================
+    function wakeQuickScrollFab() {
+      const fab = document.getElementById('quickScrollFab');
+      if (!fab) return;
+      fab.classList.remove('is-idle');
+      clearTimeout(quickScrollIdleTimer);
+      quickScrollIdleTimer = setTimeout(function () {
+        const f = document.getElementById('quickScrollFab');
+        if (f) f.classList.add('is-idle');
+      }, 2500);
+    }
+
+    function updateQuickScrollFab() {
+      const fab = document.getElementById('quickScrollFab');
+      if (!fab) return;
+      const kidView = document.getElementById('kidView');
+      const playerModal = document.getElementById('playerModal');
+      const visibleHome = Boolean(
+        kidView && !kidView.classList.contains('hidden') &&
+        (!playerModal || playerModal.classList.contains('hidden'))
+      );
+      const scrollH = document.documentElement.scrollHeight || document.body.scrollHeight || 0;
+      const winH = window.innerHeight || 0;
+      const scrollable = (scrollH - winH) > 200;
+
+      if (!visibleHome || !scrollable) {
+        fab.classList.add('hidden');
+        return;
+      }
+      fab.classList.remove('hidden');
+
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const atTop = y < 60;
+      const atBottom = (y + winH) >= (scrollH - 60);
+      const topBtn = document.getElementById('quickScrollTopBtn');
+      const botBtn = document.getElementById('quickScrollBotBtn');
+      if (topBtn) topBtn.classList.toggle('at-edge', atTop);
+      if (botBtn) botBtn.classList.toggle('at-edge', atBottom && !isDiscoverActive());
+    }
+
+    function scrollHomeToTop() {
+      wakeQuickScrollFab();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function scrollHomeToBottom() {
+      wakeQuickScrollFab();
+      const target = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+      window.scrollTo({ top: target, behavior: 'smooth' });
+    }
 
     function switchParentTab(tab) {
       const map = {
@@ -10268,7 +10606,7 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '32',
+        version: '33',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
@@ -10297,7 +10635,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v32-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v33-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -10305,7 +10643,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v32-backup.json';
+        a.download = 'kenh-be-xem-v33-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -10348,7 +10686,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v32-full-backup.zip',
+          filename: 'kenh-be-xem-v33-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -10606,7 +10944,7 @@
         document.documentElement.classList.add('is-native-app');
         if (isIpadNative()) document.documentElement.classList.add('is-ipad-native');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v32 • Ứng dụng iPad/iPhone độc lập • Báo cáo Heatmap, Tiến độ & Đề xuất YouTube';
+        if (subEl) subEl.textContent = 'Phiên bản v33 • Ứng dụng iPad/iPhone độc lập • Báo cáo Pastel, Tiến độ & Đề xuất YouTube';
       }
       loadFsPreference();
       injectWebAppManifest();
@@ -10634,15 +10972,10 @@
       maybeShowLaunchFsGate();
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') {
-          if (!isParentWatchMode()) {
-            syncKidTimerFromWallClock();
-            updateTimerUI();
-          }
+          handleReturnAppForeground();
           setTimeout(maybeShowLaunchFsGate, 250);
         } else {
-          saveWatchProgress(true);
-          if (isExternalDisplayConnected && tvIsPlaying) wtStartOrTick(true);
-          else wtStopAndFlush();
+          handleEnterAppBackground();
         }
       });
 
@@ -10651,8 +10984,10 @@
         wtStopAndFlush();
       });
 
-      // v30: Infinite scroll auto-load more when scrolling near bottom of Discover YouTube tab
+      // v30/v33: Quick-scroll FAB update + Infinite scroll for Discover YouTube tab
       window.addEventListener('scroll', function () {
+        updateQuickScrollFab();
+        wakeQuickScrollFab();
         if (!isDiscoverActive()) return;
         const pv = document.getElementById('parentView');
         if (pv && !pv.classList.contains('hidden')) return;
@@ -10664,6 +10999,25 @@
           loadDiscoverFeed(true);
         }
       }, { passive: true });
+
+      window.addEventListener('resize', function () {
+        updateQuickScrollFab();
+      }, { passive: true });
+
+      // v33: Infinite scroll inside Player Sidebar (#psList) for Discover YouTube tab
+      const psListEl = document.getElementById('psList');
+      if (psListEl) {
+        psListEl.addEventListener('scroll', function () {
+          if (getActiveChannelFor(watchAudience) !== 'DISCOVER') return;
+          const ds = getDiscoverState(watchAudience);
+          if (ds.loading || ds.items.length === 0) return;
+          if (!ds.continuation && ds.query) return;
+          const nearBottom = (psListEl.scrollTop + psListEl.clientHeight) >= (psListEl.scrollHeight - 160);
+          if (nearBottom) {
+            loadDiscoverFeed(true);
+          }
+        }, { passive: true });
+      }
       window.addEventListener('pageshow', function (ev) {
         if (ev && ev.persisted) setTimeout(maybeShowLaunchFsGate, 250);
       });
