@@ -49,7 +49,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
             window.__KENH_BE_XEM_IS_IPAD__ = \(isPadFlag);
-            window.__KENH_BE_XEM_APP_VERSION__ = '33';
+            window.__KENH_BE_XEM_APP_VERSION__ = '34';
             window.__KENH_BE_XEM_LAUNCH_ID__ = '\(Self.processLaunchId)';
             """,
             injectionTime: .atDocumentStart,
@@ -184,12 +184,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v33-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v34-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
         case "exportFullZipBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v33-full-backup.zip"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v34-full-backup.zip"
             let backupJson = (body["backupJson"] as? String) ?? "{}"
             let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
             exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)

@@ -11,6 +11,8 @@ final class ExternalDisplayManager {
     private var activeTVId: UUID?
     private var pendingCommands: [[String: Any]] = []
     private var disconnectWorkItem: DispatchWorkItem?
+    private var kidTimerDeadlineEpochMs: Double = 0
+    private var nativeWatchdogTimer: DispatchSourceTimer?
 
     var isConnected: Bool {
         activeTVId != nil && tvController != nil
@@ -18,8 +20,58 @@ final class ExternalDisplayManager {
 
     private init() {}
 
+    private func cancelNativeWatchdogTimer() {
+        nativeWatchdogTimer?.cancel()
+        nativeWatchdogTimer = nil
+    }
+
+    private func triggerNativeKidTimerExpired() {
+        cancelNativeWatchdogTimer()
+        kidTimerDeadlineEpochMs = 0
+        tvController?.showNativeTimeUpOverlay()
+        ipadController?.dispatchTVEvent(["event": "timerExpired"])
+    }
+
+    private func updateNativeKidTimerDeadline(ms: Double) {
+        if ms <= 0 {
+            cancelNativeWatchdogTimer()
+            kidTimerDeadlineEpochMs = 0
+            return
+        }
+        kidTimerDeadlineEpochMs = ms
+        let nowMs = Date().timeIntervalSince1970 * 1000.0
+        if nowMs >= ms {
+            triggerNativeKidTimerExpired()
+            return
+        }
+        guard activeTVId != nil, tvController != nil else { return }
+        if nativeWatchdogTimer == nil {
+            let timer = DispatchSource.makeTimerSource(queue: .main)
+            timer.schedule(deadline: .now() + 0.5, repeating: 0.5, leeway: .milliseconds(150))
+            timer.setEventHandler { [weak self] in
+                guard let self = self else { return }
+                guard self.kidTimerDeadlineEpochMs > 0 else {
+                    self.cancelNativeWatchdogTimer()
+                    return
+                }
+                let curMs = Date().timeIntervalSince1970 * 1000.0
+                if curMs >= self.kidTimerDeadlineEpochMs {
+                    self.triggerNativeKidTimerExpired()
+                }
+            }
+            nativeWatchdogTimer = timer
+            timer.resume()
+        }
+    }
+
+    private func extractDeadlineMs(from payload: [String: Any]) -> Double? {
+        if let n = payload["deadlineMs"] as? NSNumber { return n.doubleValue }
+        if let n = payload["kidTimerDeadlineMs"] as? NSNumber { return n.doubleValue }
+        return nil
+    }
+
     func attachTV(_ vc: ExternalDisplayViewController) {
-        let block = {
+        let block: () -> Void = {
             self.disconnectWorkItem?.cancel()
             self.disconnectWorkItem = nil
 
@@ -35,12 +87,15 @@ final class ExternalDisplayManager {
     }
 
     func markTVReady(instanceID: UUID) {
-        let block = {
+        let block: () -> Void = {
             guard self.activeTVId == instanceID, let tv = self.tvController else { return }
             let queued = self.pendingCommands
             self.pendingCommands.removeAll()
             for cmd in queued {
-                tv.dispatchCommand(cmd)
+                self.applyNativeEffectsAndDispatch(cmd, to: tv)
+            }
+            if self.kidTimerDeadlineEpochMs > 0 {
+                self.updateNativeKidTimerDeadline(ms: self.kidTimerDeadlineEpochMs)
             }
             // Tell iPad HDMI is ready so it smoothly switches to black stage & hands off playback
             self.ipadController?.notifyExternalDisplayChanged(connected: true)
@@ -50,8 +105,9 @@ final class ExternalDisplayManager {
 
     /// Safe to call from sceneDidDisconnect without capturing or retaining the view controller.
     func detachTV(instanceID: UUID) {
-        let block = {
+        let block: () -> Void = {
             guard self.activeTVId == instanceID else { return }
+            self.cancelNativeWatchdogTimer()
             self.activeTVId = nil
             self.tvController = nil
             self.pendingCommands.removeAll()
@@ -68,15 +124,74 @@ final class ExternalDisplayManager {
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
 
+    private func applyNativeEffectsAndDispatch(_ payload: [String: Any], to tv: ExternalDisplayViewController) {
+        let type = (payload["type"] as? String) ?? ""
+
+        if type == "timeUp" {
+            cancelNativeWatchdogTimer()
+            kidTimerDeadlineEpochMs = 0
+            tv.showNativeTimeUpOverlay()
+            return
+        }
+
+        if type == "clearTimeUp" {
+            tv.hideNativeTimeUpOverlay()
+            if let ms = extractDeadlineMs(from: payload) {
+                updateNativeKidTimerDeadline(ms: ms)
+            } else {
+                updateNativeKidTimerDeadline(ms: 0)
+            }
+            tv.dispatchCommand(payload)
+            return
+        }
+
+        if type == "play" {
+            tv.hideNativeTimeUpOverlay()
+            if let ms = extractDeadlineMs(from: payload) {
+                updateNativeKidTimerDeadline(ms: ms)
+            }
+            tv.dispatchCommand(payload)
+            return
+        }
+
+        if type == "syncTimer" || type == "stop" {
+            if let ms = extractDeadlineMs(from: payload) {
+                updateNativeKidTimerDeadline(ms: ms)
+            }
+            tv.dispatchCommand(payload)
+            return
+        }
+
+        tv.dispatchCommand(payload)
+    }
+
     func sendCommandToTV(_ payload: [String: Any]) {
-        let block = {
+        let block: () -> Void = {
+            if let type = payload["type"] as? String {
+                if type == "timeUp" {
+                    self.cancelNativeWatchdogTimer()
+                    self.kidTimerDeadlineEpochMs = 0
+                } else if type == "syncTimer" || type == "clearTimeUp" || type == "play" || type == "stop" {
+                    if let ms = self.extractDeadlineMs(from: payload) {
+                        self.kidTimerDeadlineEpochMs = ms > 0 ? ms : 0
+                        if ms <= 0 { self.cancelNativeWatchdogTimer() }
+                    }
+                }
+            }
+
             guard let tv = self.tvController, self.activeTVId != nil else { return }
             if tv.isPageReady {
-                tv.dispatchCommand(payload)
+                self.applyNativeEffectsAndDispatch(payload, to: tv)
             } else {
-                if let type = payload["type"] as? String,
-                   type == "play" || type == "stop" || type == "timeUp" || type == "clearTimeUp" {
-                    self.pendingCommands.removeAll()
+                if let type = payload["type"] as? String {
+                    if type == "timeUp" {
+                        tv.showNativeTimeUpOverlay()
+                    } else if type == "clearTimeUp" || type == "play" {
+                        tv.hideNativeTimeUpOverlay()
+                    }
+                    if type == "play" || type == "stop" || type == "timeUp" || type == "clearTimeUp" {
+                        self.pendingCommands.removeAll()
+                    }
                 }
                 self.pendingCommands.append(payload)
             }
@@ -86,6 +201,11 @@ final class ExternalDisplayManager {
 
     func forwardEventToIPad(_ payload: [String: Any]) {
         let block: () -> Void = {
+            if let ev = payload["event"] as? String, ev == "timerExpired" {
+                self.cancelNativeWatchdogTimer()
+                self.kidTimerDeadlineEpochMs = 0
+                self.tvController?.showNativeTimeUpOverlay()
+            }
             self.ipadController?.dispatchTVEvent(payload)
         }
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }

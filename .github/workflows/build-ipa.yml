@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v33.ipa
+          rm -rf Payload KenhBeXem-v34.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v33.ipa Payload
-          ls -lh KenhBeXem-v33.ipa
+          zip -qry KenhBeXem-v34.ipa Payload
+          ls -lh KenhBeXem-v34.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v33-IPA
-          path: KenhBeXem-v33.ipa
+          name: KenhBeXem-v34-IPA
+          path: KenhBeXem-v34.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v33-latest"
+          TAG="v34-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v33.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v34.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v33.ipa \
-              --title "Kênh Bé Xem v33 (iPad/iPhone TrollStore)" \
-              --notes "Bản v33: Nâng cấp bảng màu Pastel 4 tông dịu mắt cho toàn bộ đồ thị Heatmap Báo cáo; gỡ dải chọn giờ rườm rà và tự động làm mờ (fade-out) các phiên ngoài khung giờ khi bấm vào cột biểu đồ 24h; đồng bộ hành vi vuốt đa nhiệm (Kịch bản B: ẩn app tạm dừng, quay lại tự động phát tiếp ngay trên cả Kênh Của Bé & Kênh Bố Mẹ); thêm cụm nút nổi lên đầu/xuống cuối trang cho mọi thẻ lọc; thêm nút làm mới & tải thêm Đề xuất YouTube ngay trong cột cuộn Player đồng bộ trực tiếp với màn hình chính."
+            gh release create "$TAG" KenhBeXem-v34.ipa \
+              --title "Kênh Bé Xem v34 (iPad/iPhone TrollStore)" \
+              --notes "Bản v34: Nhập mã PIN mở thẻ Đề xuất ở Kênh Của Bé ngay trên màn hình Player (tạm dừng video, bấm Hủy hoặc nhập xong PIN đều phát tiếp, không quay về màn hình chính); sắp xếp lại thứ tự thẻ lọc cho cả 2 Kênh (Tất cả → Video offline → Playlist → Kênh gốc → Đề xuất YouTube ở cuối bên phải); sửa triệt để lỗi TV HDMI không hiện màn hình Hết giờ khi khóa màn hình iPad bằng bộ đếm DispatchSourceTimer + màn hình Hết giờ UIKit Native & ngắt media trực tiếp ở tầng WebKit."
           fi

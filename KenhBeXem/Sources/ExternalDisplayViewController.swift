@@ -22,6 +22,7 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
     let instanceID = UUID()
 
     private var tvWebView: WKWebView?
+    private var nativeTimeUpOverlay: UIView?
     private(set) var isPageReady = false
     private var isTornDown = false
     private var didStartSetup = false
@@ -51,6 +52,9 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
         isTornDown = true
         isPageReady = false
 
+        nativeTimeUpOverlay?.removeFromSuperview()
+        nativeTimeUpOverlay = nil
+
         if let wv = tvWebView {
             wv.stopLoading()
             wv.configuration.userContentController.removeScriptMessageHandler(forName: "tvBridge")
@@ -60,6 +64,124 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
             wv.removeFromSuperview()
             tvWebView = nil
         }
+    }
+
+    private func setupNativeTimeUpOverlayIfNeeded() {
+        guard nativeTimeUpOverlay == nil else { return }
+
+        let overlay = UIView()
+        overlay.translatesAutoresizingMaskIntoConstraints = false
+        overlay.backgroundColor = UIColor(red: 11.0/255.0, green: 22.0/255.0, blue: 40.0/255.0, alpha: 1.0)
+        overlay.isHidden = true
+
+        let card = UIView()
+        card.translatesAutoresizingMaskIntoConstraints = false
+        card.backgroundColor = UIColor(red: 19.0/255.0, green: 35.0/255.0, blue: 62.0/255.0, alpha: 0.96)
+        card.layer.cornerRadius = 32
+        card.layer.borderWidth = 2
+        card.layer.borderColor = UIColor(red: 255.0/255.0, green: 140.0/255.0, blue: 26.0/255.0, alpha: 0.45).cgColor
+        overlay.addSubview(card)
+
+        let iconLbl = UILabel()
+        iconLbl.translatesAutoresizingMaskIntoConstraints = false
+        iconLbl.text = "⏰"
+        iconLbl.font = UIFont.systemFont(ofSize: 88)
+        iconLbl.textAlignment = .center
+
+        let titleLbl = UILabel()
+        titleLbl.translatesAutoresizingMaskIntoConstraints = false
+        titleLbl.text = "Hết giờ xem rồi!"
+        titleLbl.font = UIFont.systemFont(ofSize: 48, weight: .heavy)
+        titleLbl.textColor = .white
+        titleLbl.textAlignment = .center
+        titleLbl.numberOfLines = 0
+
+        let subLbl = UILabel()
+        subLbl.translatesAutoresizingMaskIntoConstraints = false
+        subLbl.text = "Đã hết thời gian xem video của bé.\nNhờ bố mẹ mở khóa trên iPad để xem tiếp nhé!"
+        subLbl.font = UIFont.systemFont(ofSize: 26, weight: .semibold)
+        subLbl.textColor = UIColor(white: 1.0, alpha: 0.84)
+        subLbl.textAlignment = .center
+        subLbl.numberOfLines = 0
+
+        let badgeLbl = UILabel()
+        badgeLbl.translatesAutoresizingMaskIntoConstraints = false
+        badgeLbl.text = "  🔒 Chờ bố mẹ nhập mã PIN trên iPad  "
+        badgeLbl.font = UIFont.systemFont(ofSize: 22, weight: .bold)
+        badgeLbl.textColor = UIColor(red: 255.0/255.0, green: 214.0/255.0, blue: 153.0/255.0, alpha: 1.0)
+        badgeLbl.backgroundColor = UIColor(red: 255.0/255.0, green: 140.0/255.0, blue: 26.0/255.0, alpha: 0.20)
+        badgeLbl.layer.cornerRadius = 18
+        badgeLbl.clipsToBounds = true
+        badgeLbl.textAlignment = .center
+
+        let stack = UIStackView(arrangedSubviews: [iconLbl, titleLbl, subLbl, badgeLbl])
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 20
+        stack.setCustomSpacing(28, after: subLbl)
+        card.addSubview(stack)
+
+        view.addSubview(overlay)
+        NSLayoutConstraint.activate([
+            overlay.topAnchor.constraint(equalTo: view.topAnchor),
+            overlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            overlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            overlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+
+            card.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
+            card.centerYAnchor.constraint(equalTo: overlay.centerYAnchor),
+            card.widthAnchor.constraint(lessThanOrEqualTo: overlay.widthAnchor, multiplier: 0.78),
+            card.widthAnchor.constraint(greaterThanOrEqualToConstant: 560),
+
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 48),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -48),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 48),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -48),
+
+            badgeLbl.heightAnchor.constraint(equalToConstant: 48)
+        ])
+
+        self.nativeTimeUpOverlay = overlay
+    }
+
+    /// Shows the native UIKit Time-Up screen directly on the HDMI display and suspends
+    /// WebKit media playback at the native layer — works immediately even while the iPad screen is locked.
+    func showNativeTimeUpOverlay() {
+        let block: () -> Void = { [weak self] in
+            guard let self = self, !self.isTornDown else { return }
+            self.setupNativeTimeUpOverlayIfNeeded()
+            if let overlay = self.nativeTimeUpOverlay {
+                overlay.isHidden = false
+                self.view.bringSubviewToFront(overlay)
+                self.view.layoutIfNeeded()
+                CATransaction.flush()
+            }
+            if let wv = self.tvWebView {
+                if #available(iOS 15.0, *) {
+                    wv.setAllMediaPlaybackSuspended(true, completionHandler: nil)
+                    wv.closeAllMediaPresentations(completionHandler: nil)
+                }
+            }
+            self.dispatchCommand(["type": "timeUp"])
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
+    }
+
+    /// Hides the native UIKit Time-Up screen and resumes WebKit media capability.
+    func hideNativeTimeUpOverlay() {
+        let block: () -> Void = { [weak self] in
+            guard let self = self, !self.isTornDown else { return }
+            self.nativeTimeUpOverlay?.isHidden = true
+            self.view.layoutIfNeeded()
+            CATransaction.flush()
+            if let wv = self.tvWebView {
+                if #available(iOS 15.0, *) {
+                    wv.setAllMediaPlaybackSuspended(false, completionHandler: nil)
+                }
+            }
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
 
     private func setupTVWebViewIfNeeded() {
@@ -108,6 +230,7 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
             wv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
         self.tvWebView = wv
+        setupNativeTimeUpOverlayIfNeeded()
 
         let group = DispatchGroup()
         var compiledRules: WKContentRuleList?

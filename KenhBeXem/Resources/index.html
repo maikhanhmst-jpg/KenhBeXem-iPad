@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v33)</title>
+  <title>Kênh Bé Xem (v34)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2687,6 +2687,37 @@
       font-size: 10.5px;
       font-weight: 900;
     }
+    /* v34: Thẻ lọc Video offline (Kiểu 1 — đứng đầu sau Tất cả, trước Playlist) */
+    .channel-chip.chip-local {
+      background: linear-gradient(135deg, #ecfdf5 0%, #ccfbf1 100%);
+      border-color: #5eead4;
+      color: #0f766e;
+    }
+    .channel-chip.chip-local.active {
+      background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+      border-color: #2dd4bf;
+      color: #ffffff;
+    }
+    body.parent-watch-mode .channel-chip.chip-local {
+      background: rgba(13, 148, 136, 0.22);
+      border-color: rgba(45, 212, 191, 0.45);
+      color: #99f6e4;
+    }
+    body.parent-watch-mode .channel-chip.chip-local.active {
+      background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+      border-color: #5eead4;
+      color: #ffffff;
+    }
+    .ps-chip.ps-chip-local {
+      background: rgba(13, 148, 136, 0.22);
+      border-color: rgba(45, 212, 191, 0.45);
+      color: #99f6e4;
+    }
+    .ps-chip.ps-chip-local.active {
+      background: #0d9488;
+      border-color: #5eead4;
+      color: #ffffff;
+    }
   </style>
 </head>
 <body>
@@ -2696,7 +2727,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v33</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v34</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -2882,7 +2913,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v33 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v34 • Lưu cục bộ trên thiết bị</p>
         </div>
         <div class="parent-header-actions">
           <button id="btnReturnParentHome" type="button" class="btn btn-return-home btn-return-parent" onclick="openParentWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Bố Mẹ</span></button>
@@ -3405,9 +3436,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v33';
+    const STORAGE_KEY = 'kenh_be_xem_state_v34';
     const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v33',
       'kenh_be_xem_state_v32',
       'kenh_be_xem_state_v31',
       'kenh_be_xem_state_v30',
@@ -3526,6 +3558,8 @@
     let pendingRelockKidDiscover = false;
     let bgResumeRetryTimer = null;
     let quickScrollIdleTimer = null;
+    // v34: Keep Player open & paused when unlocking Kid Discover PIN from inside Player
+    let pinInPlayerContext = null; // { active: true, wasPlaying: boolean }
 
     // YouTube IFrame API state
     let ytApiInjected = false;
@@ -4709,6 +4743,22 @@
       return list;
     }
 
+    function getUniqueYouTubeChannels(audience) {
+      const store = getStore(audience || watchAudience);
+      const list = [];
+      store.videos.forEach(function (v) {
+        if (!v || v.type === 'local') return;
+        const ch = (v.channel || 'Khác').trim() || 'Khác';
+        if (list.indexOf(ch) === -1) list.push(ch);
+      });
+      return list;
+    }
+
+    function countLocalVideos(audience) {
+      const store = getStore(audience || watchAudience);
+      return store.videos.filter(function (v) { return v && v.type === 'local'; }).length;
+    }
+
     function getTrackedPlaylists(audience) {
       const store = getStore(audience || watchAudience);
       return Array.isArray(store.playlists) ? store.playlists : [];
@@ -4743,6 +4793,9 @@
         return getDiscoverState(watchAudience).items || [];
       }
       if (chFilter === 'ALL') return store.videos;
+      if (chFilter === 'LOCAL') {
+        return store.videos.filter(function (v) { return v && v.type === 'local'; });
+      }
       if (typeof chFilter === 'string' && chFilter.indexOf('pl:') === 0) {
         const lid = chFilter.slice(3);
         return store.videos.filter(function (v) {
@@ -4750,13 +4803,16 @@
         });
       }
       return store.videos.filter(function (v) {
-        return ((v.channel || 'Khác').trim() || 'Khác') === chFilter;
+        return v && v.type !== 'local' && (((v.channel || 'Khác').trim() || 'Khác') === chFilter);
       });
     }
 
     function isActiveFilterValid(channels, playlists) {
       const chFilter = getActiveChannelFor(watchAudience);
       if (chFilter === 'ALL') return true;
+      if (chFilter === 'LOCAL') {
+        return countLocalVideos(watchAudience) > 0;
+      }
       if (chFilter === 'DISCOVER') {
         return isParentWatchMode() || kidDiscoverUnlocked;
       }
@@ -4805,8 +4861,8 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Kênh Bố Mẹ <span class="v-badge">v33</span>'
-          : 'Kênh Của Bé <span class="v-badge">v33</span>';
+          ? 'Kênh Bố Mẹ <span class="v-badge">v34</span>'
+          : 'Kênh Của Bé <span class="v-badge">v34</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
@@ -4829,7 +4885,8 @@
       if (!tabsEl || !gridEl || !emptyEl) return;
 
       const store = getWatchStore();
-      const channels = getUniqueChannels(watchAudience);
+      const localCount = countLocalVideos(watchAudience);
+      const channels = getUniqueYouTubeChannels(watchAudience);
       const playlists = getTrackedPlaylists(watchAudience);
       if (!isActiveFilterValid(channels, playlists)) {
         setActiveChannelFor(watchAudience, 'ALL');
@@ -4837,6 +4894,7 @@
       const chFilter = getActiveChannelFor(watchAudience);
 
       tabsEl.innerHTML = '';
+      // 1. Tất cả
       const allBtn = document.createElement('button');
       allBtn.type = 'button';
       allBtn.className = 'channel-chip chip-all' + (chFilter === 'ALL' ? ' active' : '');
@@ -4844,16 +4902,17 @@
       allBtn.onclick = function () { selectWatchFilter('ALL'); };
       tabsEl.appendChild(allBtn);
 
-      // v30: Thẻ lọc Đề xuất YouTube (khóa PIN ở Góc Của Bé, mở sẵn ở Góc Bố/Mẹ)
-      const discBtn = document.createElement('button');
-      discBtn.type = 'button';
-      discBtn.className = 'channel-chip chip-discover' + (chFilter === 'DISCOVER' ? ' active' : '');
-      const discLocked = !isParentWatchMode() && !kidDiscoverUnlocked;
-      discBtn.innerHTML = '<span>' + (discLocked ? '🔒 ' : '') + '🌐 Đề xuất YouTube</span>';
-      discBtn.onclick = function () { selectWatchFilter('DISCOVER'); };
-      tabsEl.appendChild(discBtn);
+      // 2. Video offline (Kiểu 1 — gom chung 1 thẻ, chỉ hiện khi có video offline)
+      if (localCount > 0) {
+        const locBtn = document.createElement('button');
+        locBtn.type = 'button';
+        locBtn.className = 'channel-chip chip-local' + (chFilter === 'LOCAL' ? ' active' : '');
+        locBtn.innerHTML = '<span>📁 Video offline</span><span class="chip-count">' + localCount + '</span>';
+        locBtn.onclick = function () { selectWatchFilter('LOCAL'); };
+        tabsEl.appendChild(locBtn);
+      }
 
-      // Thẻ lọc Playlist đã import (riêng theo kho Bé hoặc Bố/Mẹ)
+      // 3. Playlist đã import
       playlists.forEach(function (pl) {
         const val = 'pl:' + pl.listId;
         const count = countPlaylistVideos(pl.listId, watchAudience);
@@ -4865,9 +4924,9 @@
         tabsEl.appendChild(btn);
       });
 
-      // Các thẻ lọc tên kênh gốc
+      // 4. Kênh gốc YouTube
       channels.forEach(function (ch, idx) {
-        const count = store.videos.filter(function (v) { return ((v.channel || 'Khác').trim() || 'Khác') === ch; }).length;
+        const count = store.videos.filter(function (v) { return v && v.type !== 'local' && (((v.channel || 'Khác').trim() || 'Khác') === ch); }).length;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'channel-chip chip-c' + (idx % 7) + (chFilter === ch ? ' active' : '');
@@ -4875,6 +4934,20 @@
         btn.onclick = function () { selectWatchFilter(ch); };
         tabsEl.appendChild(btn);
       });
+
+      // 5. Đề xuất YouTube (cuối cùng bên phải)
+      const discBtn = document.createElement('button');
+      discBtn.type = 'button';
+      discBtn.className = 'channel-chip chip-discover' + (chFilter === 'DISCOVER' ? ' active' : '');
+      const discLocked = !isParentWatchMode() && !kidDiscoverUnlocked;
+      discBtn.innerHTML = '<span>' + (discLocked ? '🔒 ' : '') + '🌐 Đề xuất YouTube</span>';
+      discBtn.onclick = function () { selectWatchFilter('DISCOVER'); };
+      tabsEl.appendChild(discBtn);
+
+      const activeTabEl = tabsEl.querySelector('.channel-chip.active');
+      if (activeTabEl && typeof activeTabEl.scrollIntoView === 'function') {
+        try { activeTabEl.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+      }
 
       const isDisc = chFilter === 'DISCOVER';
       const discBar = document.getElementById('discoverBar');
@@ -8010,6 +8083,7 @@
         return;
       }
       wasPlayingBeforeBackground = false;
+      pinInPlayerContext = null;
       clearTimeout(bgResumeRetryTimer);
       if (pendingRelockKidDiscover && !isParentWatchMode()) {
         pendingRelockKidDiscover = false;
@@ -8072,21 +8146,25 @@
       const countEl = document.getElementById('psCount');
       if (!listEl || !chipsEl) return;
 
-      const channels = getUniqueChannels(watchAudience);
+      const localCount = countLocalVideos(watchAudience);
+      const channels = getUniqueYouTubeChannels(watchAudience);
       const playlists = getTrackedPlaylists(watchAudience);
       if (!isActiveFilterValid(channels, playlists)) setActiveChannelFor(watchAudience, 'ALL');
       const curFilter = getActiveChannelFor(watchAudience);
 
       chipsEl.innerHTML = '';
-      const mk = function (label, value, isPl) {
+      const mk = function (label, value, extraCls) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'ps-chip' + (isPl ? ' ps-chip-pl' : '') + (curFilter === value ? ' active' : '');
+        b.className = 'ps-chip' + (extraCls ? (' ' + extraCls) : '') + (curFilter === value ? ' active' : '');
         b.textContent = label;
         b.onclick = function () {
           if (value === 'DISCOVER' && !isParentWatchMode() && !kidDiscoverUnlocked) {
-            closePlayer();
-            openPinModal('kidDiscover');
+            // v34: Stay inside Player! Pause video, show PIN overlay directly on top of Player
+            const wasPlaying = Boolean((isPlayerCurrentlyPlaying() || isPlaybackActive) && !userPausedManually);
+            pinInPlayerContext = { active: true, wasPlaying: wasPlaying };
+            pauseActivePlayerIncludingTV();
+            openPinModal('kidDiscoverPlayer');
             return;
           }
           if (value !== 'DISCOVER' && !isParentWatchMode() && kidDiscoverUnlocked) {
@@ -8102,14 +8180,23 @@
         };
         chipsEl.appendChild(b);
       };
-      mk('✨ Tất cả', 'ALL', false);
-      const discLockedSb = !isParentWatchMode() && !kidDiscoverUnlocked;
-      mk((discLockedSb ? '🔒 ' : '') + '🌐 Đề xuất', 'DISCOVER', false);
+      // 1. Tất cả -> 2. Video offline -> 3. Playlist -> 4. Kênh gốc -> 5. Đề xuất (cuối cùng bên phải)
+      mk('✨ Tất cả', 'ALL', '');
+      if (localCount > 0) {
+        mk('📁 Video offline', 'LOCAL', 'ps-chip-local');
+      }
       playlists.forEach(function (pl) {
-        mk('📑 ' + (pl.name || 'Playlist'), 'pl:' + pl.listId, true);
+        mk('📑 ' + (pl.name || 'Playlist'), 'pl:' + pl.listId, 'ps-chip-pl');
       });
-      channels.forEach(function (ch) { mk(ch, ch, false); });
+      channels.forEach(function (ch) { mk(ch, ch, ''); });
+      const discLockedSb = !isParentWatchMode() && !kidDiscoverUnlocked;
+      mk((discLockedSb ? '🔒 ' : '') + '🌐 Đề xuất', 'DISCOVER', '');
       chipsEl.classList.remove('hidden');
+
+      const activeSbChip = chipsEl.querySelector('.ps-chip.active');
+      if (activeSbChip && typeof activeSbChip.scrollIntoView === 'function') {
+        try { activeSbChip.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+      }
 
       const isDiscSidebar = curFilter === 'DISCOVER';
       const dsSide = isDiscSidebar ? getDiscoverState(watchAudience) : null;
@@ -8400,6 +8487,32 @@
       }
     }
 
+    function pauseActivePlayerIncludingTV() {
+      if (!currentPlayingItem) return;
+      if (isExternalDisplayConnected) {
+        tvIsPlaying = false;
+        updatePlayPauseIcon(false);
+        setPausedOverlay(true);
+        sendTVCommand({ type: 'pause' });
+        return;
+      }
+      pauseActivePlayerNow();
+    }
+
+    function resumeActivePlayerIncludingTV() {
+      if (!currentPlayingItem) return;
+      if (!isParentWatchMode() && (state.timerLocked || state.remainingSec <= 0)) return;
+      if (isExternalDisplayConnected) {
+        tvIsPlaying = true;
+        updatePlayPauseIcon(true);
+        setPausedOverlay(false);
+        showHud(true);
+        sendTVCommand({ type: 'resume' });
+        return;
+      }
+      playActivePlayerNow();
+    }
+
     function openPinModal(mode) {
       pinMode = mode || 'parent';
       pinBuffer = '';
@@ -8408,6 +8521,7 @@
         unlock: 'Mở khóa hết giờ Bé',
         parentWatch: 'Mở khóa Kênh Bố Mẹ',
         kidDiscover: 'Mở khóa Đề xuất YouTube',
+        kidDiscoverPlayer: 'Mở khóa Đề xuất YouTube',
         parent: 'Nhập mã PIN Bố Mẹ'
       };
       document.getElementById('pinModalTitle').textContent = titleMap[pinMode] || 'Nhập mã PIN Bố Mẹ';
@@ -8417,10 +8531,17 @@
       document.getElementById('pinModal').classList.remove('hidden');
     }
 
-    function closePinModal() {
+    function closePinModal(skipPlayerResume) {
       pinBuffer = '';
       isCheckingPin = false;
       document.getElementById('pinModal').classList.add('hidden');
+      if (!skipPlayerResume && pinInPlayerContext && pinInPlayerContext.active) {
+        const shouldResume = Boolean(pinInPlayerContext.wasPlaying);
+        pinInPlayerContext = null;
+        if (shouldResume) {
+          resumeActivePlayerIncludingTV();
+        }
+      }
     }
 
     function renderPinDots(isError) {
@@ -8533,12 +8654,31 @@
     function verifyPin() {
       if (pinBuffer === state.pin) {
         const mode = pinMode;
-        closePinModal();
+        closePinModal(true);
         if (mode === 'parentWatch') {
+          pinInPlayerContext = null;
           enterParentWatchMode(false);
           return;
         }
+        if (mode === 'kidDiscoverPlayer') {
+          const shouldResume = Boolean(pinInPlayerContext && pinInPlayerContext.wasPlaying);
+          pinInPlayerContext = null;
+          kidDiscoverUnlocked = true;
+          setActiveChannelFor('kid', 'DISCOVER');
+          renderPlayerSidebar(false);
+          const ds = getDiscoverState('kid');
+          if (!ds.loading && ds.items.length === 0) {
+            loadDiscoverFeed(false);
+          }
+          try { renderKidView(); } catch (e) {}
+          if (shouldResume) {
+            resumeActivePlayerIncludingTV();
+          }
+          showToast('🔓 Đã mở khóa Đề xuất YouTube ngay trong trình phát!', 'success');
+          return;
+        }
         if (mode === 'kidDiscover') {
+          pinInPlayerContext = null;
           kidDiscoverUnlocked = true;
           setActiveChannelFor('kid', 'DISCOVER');
           renderKidView();
@@ -8549,6 +8689,7 @@
           showToast('🔓 Đã mở khóa thẻ Đề xuất YouTube (sẽ tự khóa lại khi rời thẻ này).', 'success');
           return;
         }
+        pinInPlayerContext = null;
         if (mode === 'unlock') {
           state.timerLocked = false;
           if (state.remainingSec <= 0) state.remainingSec = (state.timerLimitMin || DEFAULT_TIMER_MIN) * 60;
@@ -8672,8 +8813,11 @@
           }
         }
         syncKidTimerFromWallClock();
-        // When app is minimized and NOT casting to TV, freeze wall-clock countdown until user returns
-        if (!isExternalDisplayConnected) {
+        // When casting to HDMI TV, sync the exact deadline straight to Swift Native DispatchSourceTimer before iPad screen sleeps!
+        if (isExternalDisplayConnected) {
+          syncKidTimerToTV();
+        } else {
+          // When app is minimized and NOT casting to TV, freeze wall-clock countdown until user returns
           kidTimerDeadlineMs = 0;
         }
         saveState();
@@ -10606,7 +10750,7 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '33',
+        version: '34',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
@@ -10635,7 +10779,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v33-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v34-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -10643,7 +10787,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v33-backup.json';
+        a.download = 'kenh-be-xem-v34-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -10686,7 +10830,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v33-full-backup.zip',
+          filename: 'kenh-be-xem-v34-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -10944,7 +11088,7 @@
         document.documentElement.classList.add('is-native-app');
         if (isIpadNative()) document.documentElement.classList.add('is-ipad-native');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v33 • Ứng dụng iPad/iPhone độc lập • Báo cáo Pastel, Tiến độ & Đề xuất YouTube';
+        if (subEl) subEl.textContent = 'Phiên bản v34 • Ứng dụng iPad/iPhone độc lập • HDMI Lock Timer Native, Đề xuất & Báo cáo';
       }
       loadFsPreference();
       injectWebAppManifest();
