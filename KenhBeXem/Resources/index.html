@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v31)</title>
+  <title>Kênh Bé Xem (v32)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2387,17 +2387,118 @@
       cursor: default;
       pointer-events: none;
     }
-    .report-cal-cell.lv-1 { background: #dbeafe; color: #1e3a8a; }
-    .report-cal-cell.lv-2 { background: #93c5fd; color: #1e3a8a; }
-    .report-cal-cell.lv-3 { background: #3b82f6; color: #ffffff; }
-    .report-cal-cell.lv-4 { background: #1d4ed8; color: #ffffff; }
-    .report-cal-grid.is-parent .report-cal-cell.lv-1 { background: #ede9fe; color: #4c1d95; }
-    .report-cal-grid.is-parent .report-cal-cell.lv-2 { background: #c4b5fd; color: #4c1d95; }
-    .report-cal-grid.is-parent .report-cal-cell.lv-3 { background: #7c3aed; color: #ffffff; }
-    .report-cal-grid.is-parent .report-cal-cell.lv-4 { background: #5b21b6; color: #ffffff; }
+    /* v32: True Color Heatmap Scale (Cool -> Warm -> Hot) */
+    .report-cal-cell.lv-1 { background: #fef08a; color: #713f12; }
+    .report-cal-cell.lv-2 { background: #fdba74; color: #7c2d12; }
+    .report-cal-cell.lv-3 { background: #f97316; color: #ffffff; }
+    .report-cal-cell.lv-4 { background: #dc2626; color: #ffffff; }
     .report-cal-cell.selected {
-      border-color: #f97316;
-      box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.25);
+      border-color: #0f172a;
+      box-shadow: 0 0 0 2.5px rgba(15, 23, 42, 0.24);
+    }
+    .report-heat-legend {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-top: 10px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+    .report-heat-swatches {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .report-heat-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      display: inline-block;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+    }
+    .report-24h-heatstrip {
+      display: grid;
+      grid-template-columns: repeat(24, 1fr);
+      gap: 3px;
+      margin-top: 8px;
+      padding: 6px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+    .report-24h-cell {
+      height: 18px;
+      border-radius: 4px;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+    .report-24h-cell.selected {
+      border-color: #0f172a;
+      transform: scale(1.1);
+    }
+    .report-session-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 100%;
+      margin-top: 4px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: #0369a1;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: left;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+    .report-session-link.is-parent {
+      color: #6d28d9;
+    }
+    .report-session-link:active {
+      opacity: 0.7;
+    }
+    .report-session-link-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .report-seg-tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: rgba(249, 115, 22, 0.14);
+      color: #c2410c;
+      font-size: 10.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .parent-header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .btn-return-home {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .btn-return-parent {
+      background: linear-gradient(135deg, #312e81 0%, #1e1b4b 100%);
+      color: #ffffff;
+      border: 1.5px solid #4338ca;
+    }
+    .return-arrow-svg {
+      width: 15px;
+      height: 15px;
+      flex: 0 0 auto;
     }
     .report-cal-cell.is-today .report-cal-day {
       text-decoration: underline;
@@ -2509,12 +2610,12 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Bé Xem <span class="v-badge">v31</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v32</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
-          <button id="parentWatchEntryBtn" type="button" class="parent-watch-pill-btn" onclick="openPinModal('parentWatch')" aria-label="Góc Video Bố Mẹ">🎬 Bố/Mẹ</button>
-          <button id="lockToKidBtn" type="button" class="parent-watch-pill-btn lock-kid-btn hidden" onclick="lockBackToKidMode(false)" aria-label="Khóa và về Kênh Bé">🔒 Về Kênh Bé</button>
+          <button id="parentWatchEntryBtn" type="button" class="parent-watch-pill-btn" onclick="openPinModal('parentWatch')" aria-label="Kênh Bố Mẹ">🎬 Kênh Bố Mẹ</button>
+          <button id="lockToKidBtn" type="button" class="parent-watch-pill-btn lock-kid-btn hidden" onclick="lockBackToKidMode(false)" aria-label="Khóa và về Kênh Của Bé">🔒 Về Kênh Của Bé</button>
           <button id="headerFsBtn" type="button" class="parent-lock-btn" onclick="toggleAppFullscreen()" aria-label="Bật hoặc tắt toàn màn hình" title="Toàn màn hình">⛶</button>
           <button id="parentManageBtn" type="button" class="parent-lock-btn" onclick="openParentManageFromHeader()" aria-label="Quản lý Bố Mẹ">🔒</button>
         </div>
@@ -2674,11 +2775,11 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v31 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v32 • Lưu cục bộ trên thiết bị</p>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
-          <button type="button" class="btn btn-soft" onclick="openParentWatchFromManage()">🎬 Xem Góc Bố/Mẹ</button>
-          <button id="exitParentDoneBtn" type="button" class="btn btn-primary" onclick="exitParentMode()">✕ Xong (Về Bé Xem)</button>
+        <div class="parent-header-actions">
+          <button id="btnReturnParentHome" type="button" class="btn btn-return-home btn-return-parent" onclick="openParentWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Bố Mẹ</span></button>
+          <button id="exitParentDoneBtn" type="button" class="btn btn-primary btn-return-home" onclick="openKidWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Của Bé</span></button>
         </div>
       </div>
 
@@ -2696,8 +2797,8 @@
       <!-- TAB 1: VIDEOS & CHANNELS -->
       <div id="parentTabVideos">
         <div class="audience-switcher" role="tablist" aria-label="Chọn kho video quản lý">
-          <button type="button" id="manageAudKidBtn" class="audience-switch-btn active" onclick="switchManageAudience('kid')">👶 Kho của Bé</button>
-          <button type="button" id="manageAudParentBtn" class="audience-switch-btn is-parent-tab" onclick="switchManageAudience('parent')">🔒 Kho của Bố/Mẹ</button>
+          <button type="button" id="manageAudKidBtn" class="audience-switch-btn active" onclick="switchManageAudience('kid')">👶 Kênh Của Bé</button>
+          <button type="button" id="manageAudParentBtn" class="audience-switch-btn is-parent-tab" onclick="switchManageAudience('parent')">🔒 Kênh Bố Mẹ</button>
         </div>
         <div class="panel-card">
           <h3 id="addPanelHeading" class="panel-title">➕ Thêm Video / Playlist YouTube</h3>
@@ -2948,8 +3049,8 @@
       <!-- TAB 3: WATCH TRACKING REPORT (v31) -->
       <div id="parentTabReport" class="hidden">
         <div class="audience-switcher" role="tablist" aria-label="Chọn đối tượng xem báo cáo">
-          <button type="button" id="reportAudKidBtn" class="audience-switch-btn active" onclick="switchReportAudience('kid')">👶 Góc Của Bé</button>
-          <button type="button" id="reportAudParentBtn" class="audience-switch-btn is-parent-tab" onclick="switchReportAudience('parent')">🎬 Góc Bố/Mẹ</button>
+          <button type="button" id="reportAudKidBtn" class="audience-switch-btn active" onclick="switchReportAudience('kid')">👶 Kênh Của Bé</button>
+          <button type="button" id="reportAudParentBtn" class="audience-switch-btn is-parent-tab" onclick="switchReportAudience('parent')">🎬 Kênh Bố Mẹ</button>
         </div>
 
         <div id="reportKpiGrid" class="report-kpi-grid"></div>
@@ -2970,8 +3071,19 @@
 
           <div id="report30CalendarWrap"></div>
           <div id="report30BarWrap" class="report-svg-wrap hidden"></div>
-          <div style="margin-top:8px; font-size:11.5px; font-weight:700; color:var(--muted);">
-            💡 Chạm vào bất kỳ ngày nào ở trên để xem chi tiết khung giờ và thời lượng từng phiên xem bên dưới.
+          <div class="report-heat-legend" aria-label="Chú thích màu mật độ xem">
+            <span>Mật độ xem: Ít</span>
+            <span class="report-heat-swatches">
+              <span class="report-heat-swatch" style="background:#f1f5f9;" title="Chưa xem"></span>
+              <span class="report-heat-swatch" style="background:#fef08a;" title="Ít"></span>
+              <span class="report-heat-swatch" style="background:#fdba74;" title="Trung bình"></span>
+              <span class="report-heat-swatch" style="background:#f97316;" title="Nhiều"></span>
+              <span class="report-heat-swatch" style="background:#dc2626;" title="Rất nhiều"></span>
+            </span>
+            <span>Nhiều</span>
+          </div>
+          <div style="margin-top:6px; font-size:11.5px; font-weight:700; color:var(--muted);">
+            💡 Chạm vào ngày bất kỳ để xem Heatmap 24h và chạm tên video bên dưới để mở lại đúng đoạn đã xem.
           </div>
         </div>
 
@@ -2981,6 +3093,7 @@
             <span id="reportDayTotalPill" class="storage-pill">00h 00p 00s</span>
           </div>
           <div id="reportDayChartWrap" class="report-svg-wrap"></div>
+          <div id="report24hHeatStrip" class="report-24h-heatstrip" aria-label="Heatmap mật độ xem 24 giờ"></div>
           <div id="reportHourCallout" class="report-hour-callout hidden"></div>
           <div id="reportSessionList" class="report-session-list"></div>
         </div>
@@ -3008,9 +3121,9 @@
         </div>
 
         <div class="panel-card">
-          <h3 class="panel-title">💾 Sao lưu &amp; Khôi phục dữ liệu (Bé + Bố/Mẹ)</h3>
+          <h3 class="panel-title">💾 Sao lưu &amp; Khôi phục dữ liệu (Kênh Của Bé + Kênh Bố Mẹ)</h3>
           <p style="margin:0 0 14px 0; font-size:13px; color:var(--muted); line-height:1.5;">
-            • <strong>Sao lưu nhanh (.json):</strong> Chỉ vài chục KB (YouTube, kênh, playlist, Góc Bố/Mẹ, cài đặt) — dùng hằng ngày trên cùng máy.<br/>
+            • <strong>Sao lưu nhanh (.json):</strong> Chỉ vài chục KB (YouTube, kênh, playlist, Kênh Bố Mẹ, báo cáo xem, cài đặt) — dùng hằng ngày trên cùng máy.<br/>
             • <strong>Sao lưu đầy đủ (.zip):</strong> Gồm cả <strong>toàn bộ video offline &amp; ảnh xem trước</strong> để chuyển sang iPad/iPhone khác.<br/>
             • <strong>Khôi phục:</strong> Tự nhận diện cả tệp <code>.json</code> và <code>.zip</code>.
           </p>
@@ -3128,7 +3241,7 @@
       </p>
       <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
         <button type="button" class="btn btn-primary" onclick="openPinModal('unlock')" style="padding:14px 24px; font-size:16px;">🔒 Mở khóa giờ Bé</button>
-        <button type="button" class="btn btn-soft" onclick="openPinModal('parentWatch')" style="padding:14px 22px; font-size:15px;">🎬 Vào Góc Bố/Mẹ (PIN)</button>
+        <button type="button" class="btn btn-soft" onclick="openPinModal('parentWatch')" style="padding:14px 22px; font-size:15px;">🎬 Vào Kênh Bố Mẹ (PIN)</button>
       </div>
     </div>
   </div>
@@ -3158,8 +3271,8 @@
       </div>
 
       <div class="audience-switcher" style="margin-bottom:10px;">
-        <button type="button" id="discoverAddAudKidBtn" class="audience-switch-btn active" onclick="setDiscoverAddAudience('kid')">👶 Kho của Bé</button>
-        <button type="button" id="discoverAddAudParentBtn" class="audience-switch-btn is-parent-tab" onclick="setDiscoverAddAudience('parent')">🔒 Kho Bố/Mẹ</button>
+        <button type="button" id="discoverAddAudKidBtn" class="audience-switch-btn active" onclick="setDiscoverAddAudience('kid')">👶 Kênh Của Bé</button>
+        <button type="button" id="discoverAddAudParentBtn" class="audience-switch-btn is-parent-tab" onclick="setDiscoverAddAudience('parent')">🔒 Kênh Bố Mẹ</button>
       </div>
 
       <div style="font-size:13px; font-weight:800; color:#334155;">Chọn Playlist đã import (tùy chọn):</div>
@@ -3186,9 +3299,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v31';
+    const STORAGE_KEY = 'kenh_be_xem_state_v32';
     const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v31',
       'kenh_be_xem_state_v30',
       'kenh_be_xem_state_v29',
       'kenh_be_xem_state_v28',
@@ -3298,6 +3412,7 @@
     let reportRangeOffsetDays = 0; // 0 = ending today, -30 = previous 30 days
     let reportSelectedDateKey = '';
     let reportSelectedHour = -1;
+    let reportReturnContext = null; // v32: { active: true, audience, dateKey } when opened from Watch Report
 
     // YouTube IFrame API state
     let ytApiInjected = false;
@@ -3563,7 +3678,21 @@
             const en = Math.floor(Number(s.e) || 0);
             const sec = Math.max(0, Math.floor(Number(s.sec) || Math.max(0, en - st)));
             if (st <= 0 || sec <= 0) return null;
-            return { s: st, e: Math.max(st + 1, en || (st + sec)), sec: sec, t: String(s.t || 'Video').slice(0, 80), tv: s.tv ? 1 : 0 };
+            const pStart = (typeof s.pStart === 'number' && isFinite(s.pStart) && s.pStart >= 0) ? Math.floor(s.pStart) : -1;
+            const pEnd = (typeof s.pEnd === 'number' && isFinite(s.pEnd) && s.pEnd >= 0) ? Math.floor(s.pEnd) : pStart;
+            return {
+              s: st,
+              e: Math.max(st + 1, en || (st + sec)),
+              sec: sec,
+              t: String(s.t || 'Video').slice(0, 80),
+              tv: s.tv ? 1 : 0,
+              vid: typeof s.vid === 'string' ? s.vid : '',
+              yt: typeof s.yt === 'string' ? s.yt : '',
+              tp: typeof s.tp === 'string' ? s.tp : '',
+              ch: typeof s.ch === 'string' ? s.ch.slice(0, 60) : '',
+              pStart: pStart,
+              pEnd: pEnd
+            };
           }).filter(Boolean) : [];
           const totalSec = sessions.reduce(function (acc, x) { return acc + x.sec; }, 0);
           if (totalSec > 0) {
@@ -3645,10 +3774,20 @@
       return state.watchProgress;
     }
 
+    function getWatchProgressKey(item) {
+      if (!item) return '';
+      if (item.type === 'video' && item.ytId && /^[a-zA-Z0-9_-]{11}$/.test(item.ytId)) {
+        return 'yt:' + item.ytId;
+      }
+      return item.id || '';
+    }
+
     function getWatchProgressEntry(audience, item) {
-      if (!item || item.isDiscover) return null;
+      if (!item) return null;
       const wp = ensureWatchProgressStore();
       const map = wp[audience === 'parent' ? 'parent' : 'kid'] || {};
+      const key = getWatchProgressKey(item);
+      if (key && map[key]) return map[key];
       if (item.id && map[item.id]) return map[item.id];
       return null;
     }
@@ -4553,19 +4692,19 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Góc Bố/Mẹ <span class="v-badge">v31</span>'
-          : 'Kênh Bé Xem <span class="v-badge">v31</span>';
+          ? 'Kênh Bố Mẹ <span class="v-badge">v32</span>'
+          : 'Kênh Của Bé <span class="v-badge">v32</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
       if (lockKidBtn) lockKidBtn.classList.toggle('hidden', !isParent);
       if (manageBtn) manageBtn.textContent = isParent ? '⚙️' : '🔒';
       if (emptyIcon) emptyIcon.textContent = isParent ? '🎬' : '🎈';
-      if (emptyTitle) emptyTitle.textContent = isParent ? 'Chưa có video nào trong Góc Bố/Mẹ' : 'Chưa có video nào';
+      if (emptyTitle) emptyTitle.textContent = isParent ? 'Chưa có video nào trong Kênh Bố Mẹ' : 'Chưa có video nào trong Kênh Của Bé';
       if (emptyDesc) {
         emptyDesc.textContent = isParent
-          ? 'Nhấn ⚙️ ở góc trên, chọn tab "🔒 Kho của Bố/Mẹ" để thêm video, kênh hoặc playlist riêng nhé!'
-          : 'Bố mẹ nhấn biểu tượng ổ khóa 🔒 ở góc trên để thêm kênh và video an toàn cho bé nhé!';
+          ? 'Nhấn ⚙️ ở góc trên, chọn "🔒 Kênh Bố Mẹ" để thêm video, kênh hoặc playlist riêng nhé!'
+          : 'Bố mẹ nhấn biểu tượng ổ khóa 🔒 ở góc trên để thêm kênh và video an toàn cho Kênh Của Bé nhé!';
       }
     }
 
@@ -4677,7 +4816,7 @@
         const safeLabel = escapeHtml(item.type === 'local' ? 'Video trên máy' : (item.type === 'playlist' ? 'Playlist' : 'Video'));
 
         const statsText = buildVideoStatsText(item);
-        const progressPct = isDisc ? 0 : getItemWatchProgressPct(item, watchAudience);
+        const progressPct = getItemWatchProgressPct(item, watchAudience);
         const progressBarHtml = progressPct > 0
           ? '<div class="thumb-progress-track"><div class="thumb-progress-fill" style="width:' + progressPct + '%"></div></div>'
           : '';
@@ -4962,7 +5101,7 @@
       const hint = document.getElementById('discoverAddHint');
       const checks = Array.from(document.querySelectorAll('#discoverAddPlaylistList input[type="checkbox"]:checked'));
       const chName = (discoverAddTargetItem && discoverAddTargetItem.channel) || 'YouTube';
-      const audName = discoverAddAudience === 'parent' ? 'Kho Bố/Mẹ' : 'Kho của Bé';
+      const audName = discoverAddAudience === 'parent' ? 'Kênh Bố Mẹ' : 'Kênh Của Bé';
       if (checks.length > 0) {
         if (btn) btn.textContent = '💾 Lưu vào ' + checks.length + ' Playlist đã chọn';
         if (hint) hint.textContent = 'Video sẽ xuất hiện trong Playlist đã chọn, đồng thời vẫn hiển thị dưới thẻ kênh gốc "' + chName + '" (' + audName + ') và không bị mất khi Cập nhật Playlist.';
@@ -6233,8 +6372,10 @@
     let completedPlaybackItemId = '';
 
     function saveWatchProgress(forceNow, explicitCur, explicitDur) {
-      if (!currentPlayingItem || currentPlayingItem.isDiscover || !currentPlayingItem.id) return;
-      if (completedPlaybackItemId && completedPlaybackItemId === currentPlayingItem.id) return;
+      if (!currentPlayingItem) return;
+      const wpKey = getWatchProgressKey(currentPlayingItem);
+      if (!wpKey) return;
+      if (completedPlaybackItemId && completedPlaybackItemId === wpKey) return;
       const cur = (typeof explicitCur === 'number' && isFinite(explicitCur))
         ? explicitCur
         : getCurrentPlaybackSeconds();
@@ -6256,30 +6397,38 @@
         ? 100
         : (safeDur > 0 ? Math.max(4, Math.min(99, Math.round((safeCur / safeDur) * 100))) : 12);
 
-      wp[aud][currentPlayingItem.id] = {
+      wp[aud][wpKey] = {
         cur: isNearEnd ? 0 : safeCur,
         dur: safeDur,
         pct: pct,
         updatedAt: now
       };
+      if (currentPlayingItem.id && currentPlayingItem.id !== wpKey && wp[aud][currentPlayingItem.id]) {
+        delete wp[aud][currentPlayingItem.id];
+      }
       saveState();
     }
 
     function markWatchProgressCompleted(item, audience, explicitDur) {
-      if (!item || item.isDiscover || !item.id) return;
-      completedPlaybackItemId = item.id;
+      if (!item) return;
+      const wpKey = getWatchProgressKey(item);
+      if (!wpKey) return;
+      completedPlaybackItemId = wpKey;
       const aud = (audience === 'parent') ? 'parent' : 'kid';
       const wp = ensureWatchProgressStore();
-      const prev = wp[aud][item.id];
+      const prev = wp[aud][wpKey] || (item.id ? wp[aud][item.id] : null);
       const safeDur = (typeof explicitDur === 'number' && isFinite(explicitDur) && explicitDur > 0)
         ? Math.floor(explicitDur)
         : ((prev && prev.dur) ? prev.dur : Math.floor(getCurrentPlaybackDuration() || 0));
-      wp[aud][item.id] = {
+      wp[aud][wpKey] = {
         cur: 0,
         dur: safeDur,
         pct: 100,
         updatedAt: Date.now()
       };
+      if (item.id && item.id !== wpKey && wp[aud][item.id]) {
+        delete wp[aud][item.id];
+      }
       saveState();
     }
 
@@ -6347,7 +6496,7 @@
       });
     }
 
-    function wtCommitSegment(audience, startMs, endMs, title, isTV) {
+    function wtCommitSegment(audience, startMs, endMs, title, isTV, meta) {
       if (!isFinite(startMs) || !isFinite(endMs) || endMs <= startMs) return;
       const aud = (audience === 'parent') ? 'parent' : 'kid';
       const wr = ensureWatchReportStore();
@@ -6356,6 +6505,13 @@
       let mutated = false;
       const safeTitle = String(title || 'Video').trim().slice(0, 80) || 'Video';
       const tvFlag = isTV ? 1 : 0;
+      const m = (meta && typeof meta === 'object') ? meta : {};
+      const mVid = typeof m.vid === 'string' ? m.vid : '';
+      const mYt = typeof m.yt === 'string' ? m.yt : '';
+      const mTp = typeof m.tp === 'string' ? m.tp : '';
+      const mCh = typeof m.ch === 'string' ? m.ch.slice(0, 60) : '';
+      const mPStart = (typeof m.pStart === 'number' && isFinite(m.pStart) && m.pStart >= 0) ? Math.floor(m.pStart) : -1;
+      const mPEnd = (typeof m.pEnd === 'number' && isFinite(m.pEnd) && m.pEnd >= 0) ? Math.floor(m.pEnd) : mPStart;
 
       // Split cleanly across local midnight boundaries
       let safety = 0;
@@ -6372,11 +6528,32 @@
           const sEpoch = Math.floor(cursorMs / 1000);
           const eEpoch = Math.max(sEpoch + 1, Math.floor(segEndMs / 1000));
           const last = dayObj.sessions.length > 0 ? dayObj.sessions[dayObj.sessions.length - 1] : null;
-          if (last && last.t === safeTitle && last.tv === tvFlag && (sEpoch - last.e) <= 20 && sEpoch >= last.s) {
+          const sameVideo = last && last.t === safeTitle && last.tv === tvFlag &&
+            (!mVid || !last.vid || last.vid === mVid) &&
+            (!mYt || !last.yt || last.yt === mYt);
+          const continuousPos = !last || mPStart < 0 || last.pEnd < 0 || Math.abs(mPStart - last.pEnd) <= 25;
+          if (sameVideo && continuousPos && (sEpoch - last.e) <= 20 && sEpoch >= last.s) {
             last.e = Math.max(last.e, eEpoch);
             last.sec += segSec;
+            if (mPEnd >= 0) last.pEnd = Math.max(last.pEnd >= 0 ? last.pEnd : 0, mPEnd);
+            if (!last.vid && mVid) last.vid = mVid;
+            if (!last.yt && mYt) last.yt = mYt;
+            if (!last.tp && mTp) last.tp = mTp;
+            if (!last.ch && mCh) last.ch = mCh;
           } else {
-            dayObj.sessions.push({ s: sEpoch, e: eEpoch, sec: segSec, t: safeTitle, tv: tvFlag });
+            dayObj.sessions.push({
+              s: sEpoch,
+              e: eEpoch,
+              sec: segSec,
+              t: safeTitle,
+              tv: tvFlag,
+              vid: mVid,
+              yt: mYt,
+              tp: mTp,
+              ch: mCh,
+              pStart: mPStart,
+              pEnd: Math.max(mPStart, mPEnd)
+            });
           }
           dayObj.totalSec = dayObj.sessions.reduce(function (acc, x) { return acc + x.sec; }, 0);
           mutated = true;
@@ -6400,14 +6577,20 @@
       const aud = isParentWatchMode() ? 'parent' : 'kid';
       const title = currentPlayingItem.title || 'Video';
       const isTV = Boolean(isExternalDisplayConnected);
+      const curPos = Math.max(0, Math.floor(getCurrentPlaybackSeconds() || 0));
 
       if (!wtActiveSession) {
         wtActiveSession = {
           audience: aud,
           lastTickMs: now,
           videoId: currentPlayingItem.id || '',
+          ytId: currentPlayingItem.ytId || '',
+          videoType: currentPlayingItem.type || 'video',
+          channel: currentPlayingItem.channel || '',
           title: title,
-          isTV: isTV
+          isTV: isTV,
+          pStart: curPos,
+          pEnd: curPos
         };
         return;
       }
@@ -6419,26 +6602,48 @@
           audience: aud,
           lastTickMs: now,
           videoId: currentPlayingItem.id || '',
+          ytId: currentPlayingItem.ytId || '',
+          videoType: currentPlayingItem.type || 'video',
+          channel: currentPlayingItem.channel || '',
           title: title,
-          isTV: isTV
+          isTV: isTV,
+          pStart: curPos,
+          pEnd: curPos
         };
         const gap = now - old.lastTickMs;
         if (gap >= 1000 && (old.isTV || gap <= 120000)) {
-          wtCommitSegment(old.audience, old.lastTickMs, now, old.title, old.isTV);
+          wtCommitSegment(old.audience, old.lastTickMs, now, old.title, old.isTV, {
+            vid: old.videoId, yt: old.ytId, tp: old.videoType, ch: old.channel,
+            pStart: old.pStart, pEnd: Math.max(old.pEnd, old.pStart + Math.round(gap / 1000))
+          });
         }
         return;
       }
 
+      wtActiveSession.pEnd = Math.max(wtActiveSession.pEnd, curPos);
       const elapsedMs = now - wtActiveSession.lastTickMs;
       // Guard against phantom sleep gap when NOT playing on TV HDMI
       if (!wtActiveSession.isTV && elapsedMs > 120000) {
         wtActiveSession.lastTickMs = now;
+        wtActiveSession.pStart = curPos;
+        wtActiveSession.pEnd = curPos;
         return;
       }
       if (forceFlush ? (elapsedMs >= 1000) : (elapsedMs >= 10000)) {
         const fromMs = wtActiveSession.lastTickMs;
+        const segPStart = wtActiveSession.pStart;
+        const segPEnd = Math.max(curPos, segPStart);
         wtActiveSession.lastTickMs = now;
-        wtCommitSegment(wtActiveSession.audience, fromMs, now, wtActiveSession.title, wtActiveSession.isTV);
+        wtActiveSession.pStart = curPos;
+        wtActiveSession.pEnd = curPos;
+        wtCommitSegment(wtActiveSession.audience, fromMs, now, wtActiveSession.title, wtActiveSession.isTV, {
+          vid: wtActiveSession.videoId,
+          yt: wtActiveSession.ytId,
+          tp: wtActiveSession.videoType,
+          ch: wtActiveSession.channel,
+          pStart: segPStart,
+          pEnd: segPEnd
+        });
       }
     }
 
@@ -6449,8 +6654,32 @@
       const now = Date.now();
       const elapsedMs = now - old.lastTickMs;
       if (elapsedMs >= 1000 && (old.isTV || elapsedMs <= 120000)) {
-        wtCommitSegment(old.audience, old.lastTickMs, now, old.title, old.isTV);
+        const curPos = Math.max(0, Math.floor(getCurrentPlaybackSeconds() || 0));
+        const finalPEnd = curPos >= old.pStart ? curPos : Math.max(old.pEnd, old.pStart + Math.round(elapsedMs / 1000));
+        wtCommitSegment(old.audience, old.lastTickMs, now, old.title, old.isTV, {
+          vid: old.videoId,
+          yt: old.ytId,
+          tp: old.videoType,
+          ch: old.channel,
+          pStart: old.pStart,
+          pEnd: finalPEnd
+        });
       }
+    }
+
+    // v32: Color Heatmap Helper (5 thermal levels: slate -> yellow -> peach -> orange -> red)
+    function getReportHeatLevel(sec, maxSec) {
+      if (!sec || sec <= 0 || !maxSec || maxSec <= 0) return 0;
+      const ratio = sec / maxSec;
+      if (ratio >= 0.75) return 4;
+      if (ratio >= 0.5) return 3;
+      if (ratio >= 0.25) return 2;
+      return 1;
+    }
+
+    function getReportHeatColor(sec, maxSec) {
+      const palette = ['#e2e8f0', '#facc15', '#fb923c', '#f97316', '#dc2626'];
+      return palette[getReportHeatLevel(sec, maxSec)] || '#e2e8f0';
     }
 
     function switchReportAudience(aud) {
@@ -6563,7 +6792,7 @@
           '<div class="report-kpi-card">' +
             '<div class="report-kpi-label">Hôm nay</div>' +
             '<div class="report-kpi-val">' + formatDurationHMS(todaySec) + '</div>' +
-            '<div class="report-kpi-sub">' + (isPar ? '🎬 Góc Bố/Mẹ' : '👶 Góc Của Bé') + '</div>' +
+            '<div class="report-kpi-sub">' + (isPar ? '🎬 Kênh Bố Mẹ' : '👶 Kênh Của Bé') + '</div>' +
           '</div>' +
           '<div class="report-kpi-card">' +
             '<div class="report-kpi-label">Tổng 30 ngày</div>' +
@@ -6596,14 +6825,8 @@
         }
         days30.forEach(function (k) {
           const sec = (audMap[k] && audMap[k].totalSec) ? audMap[k].totalSec : 0;
-          let lv = '';
-          if (sec > 0 && maxDaySec > 0) {
-            const ratio = sec / maxDaySec;
-            if (ratio >= 0.75) lv = ' lv-4';
-            else if (ratio >= 0.45) lv = ' lv-3';
-            else if (ratio >= 0.2) lv = ' lv-2';
-            else lv = ' lv-1';
-          }
+          const heatLv = getReportHeatLevel(sec, maxDaySec);
+          const lv = heatLv > 0 ? (' lv-' + heatLv) : '';
           const dt = parseDateKeyLocal(k);
           const dayNum = dt.getDate() === 1
             ? ('1/' + (dt.getMonth() + 1))
@@ -6654,10 +6877,11 @@
           const x = padL + idx * step + (step - barW) / 2;
           const y = padT + plotH - h;
           const isSel = k === reportSelectedDateKey;
-          const fill = isSel ? selColor : (sec > 0 ? barColor : '#e2e8f0');
+          const fill = getReportHeatColor(sec, maxDaySec);
+          const strokeAttr = isSel ? ' stroke="#0f172a" stroke-width="2"' : '';
           barsHtml += '<g style="cursor:pointer" onclick="selectReportDate(\'' + k + '\')">';
           barsHtml += '<rect x="' + (padL + idx * step).toFixed(1) + '" y="' + padT + '" width="' + step.toFixed(1) + '" height="' + (plotH + padB) + '" fill="transparent"/>';
-          barsHtml += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3.5" fill="' + fill + '"/>';
+          barsHtml += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3.5" fill="' + fill + '"' + strokeAttr + '/>';
           if (idx === 0 || idx === 29 || idx % 5 === 0 || isSel) {
             const dt = parseDateKeyLocal(k);
             const lbl = dt.getDate() + '/' + (dt.getMonth() + 1);
@@ -6746,29 +6970,36 @@
       const step = plotW / 24;
       const barW = Math.max(10, step - 6);
       let barsHtml = '';
+      let stripHtml = '';
       for (let h = 0; h < 24; h++) {
         const sec = hourly[h];
         const barH = sec > 0 ? Math.max(4, ((sec / 60) / maxMin) * plotH) : 2;
         const x = padL + h * step + (step - barW) / 2;
         const y = padT + plotH - barH;
         const isSel = h === reportSelectedHour;
-        const fill = isSel ? selColor : (sec > 0 ? barColor : '#e2e8f0');
+        const fill = getReportHeatColor(sec, maxHourSec);
+        const strokeAttr = isSel ? ' stroke="#0f172a" stroke-width="2"' : '';
         barsHtml += '<g style="cursor:pointer" onclick="selectReportHour(' + h + ')">';
         barsHtml += '<rect x="' + (padL + h * step).toFixed(1) + '" y="' + padT + '" width="' + step.toFixed(1) + '" height="' + (plotH + padB) + '" fill="transparent"/>';
-        barsHtml += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + barH.toFixed(1) + '" rx="3.5" fill="' + fill + '"/>';
+        barsHtml += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + barH.toFixed(1) + '" rx="3.5" fill="' + fill + '"' + strokeAttr + '/>';
         if (h % 3 === 0 || h === 23 || isSel) {
-          barsHtml += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (svgH - 7) + '" text-anchor="middle" font-size="10" font-weight="' + (isSel ? '900' : '700') + '" fill="' + (isSel ? '#ea580c' : '#64748b') + '">' + String(h).padStart(2, '0') + 'h</text>';
+          barsHtml += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (svgH - 7) + '" text-anchor="middle" font-size="10" font-weight="' + (isSel ? '900' : '700') + '" fill="' + (isSel ? '#0f172a' : '#64748b') + '">' + String(h).padStart(2, '0') + 'h</text>';
         }
         barsHtml += '</g>';
+
+        const stripBg = sec > 0 ? fill : '#f1f5f9';
+        stripHtml += '<button type="button" class="report-24h-cell' + (isSel ? ' selected' : '') + '" style="background:' + stripBg + ';" title="' + String(h).padStart(2, '0') + 'h: ' + formatDurationHMS(sec) + '" aria-label="Khung ' + h + ' giờ" onclick="selectReportHour(' + h + ')"></button>';
       }
 
       const dayChartWrap = document.getElementById('reportDayChartWrap');
       if (dayChartWrap) {
         dayChartWrap.innerHTML =
-          '<svg viewBox="0 0 ' + svgW + ' ' + svgH + '" role="img" aria-label="Biểu đồ 24 giờ trong ngày">' +
+          '<svg viewBox="0 0 ' + svgW + ' ' + svgH + '" role="img" aria-label="Biểu đồ Heatmap 24 giờ trong ngày">' +
             gridHtml + barsHtml +
           '</svg>';
       }
+      const stripEl = document.getElementById('report24hHeatStrip');
+      if (stripEl) stripEl.innerHTML = stripHtml;
 
       const calloutEl = document.getElementById('reportHourCallout');
       if (calloutEl) {
@@ -6782,32 +7013,111 @@
         }
       }
 
-      // Session list (exact start–end timestamps + HH:MM:SS duration)
+      // Session list (exact start–end timestamps + segment range + clickable video title -> open at pStart)
       const listEl = document.getElementById('reportSessionList');
       if (!listEl) return;
       if (dayObj.sessions.length === 0) {
         listEl.innerHTML = '<div style="text-align:center; padding:18px 10px; font-size:13px; font-weight:700; color:var(--muted);">Chưa có dữ liệu xem video trong ngày này.</div>';
         return;
       }
-      const rows = dayObj.sessions.slice().reverse().map(function (s) {
+      const rows = [];
+      for (let origIdx = dayObj.sessions.length - 1; origIdx >= 0; origIdx--) {
+        const s = dayObj.sessions[origIdx];
         const rangeStr = formatClockHMS(s.s) + ' – ' + formatClockHMS(s.e);
         const durStr = formatDurationHMS(s.sec);
         const tvBadge = s.tv ? '<span class="report-tv-tag">📺 TV</span>' : '';
-        return (
+        let segBadge = '';
+        if (typeof s.pStart === 'number' && s.pStart >= 0) {
+          const pEndVal = (typeof s.pEnd === 'number' && s.pEnd > s.pStart) ? s.pEnd : (s.pStart + s.sec);
+          segBadge = '<span class="report-seg-tag">📍 ' + formatMediaTime(s.pStart) + ' → ' + formatMediaTime(pEndVal) + '</span>';
+        }
+        rows.push(
           '<div class="report-session-row">' +
             '<div class="report-session-left">' +
-              '<div class="report-session-time">🕒 ' + rangeStr + tvBadge + '</div>' +
-              '<div class="report-session-title">' + escapeHtml(s.t || 'Video') + '</div>' +
+              '<div class="report-session-time">🕒 ' + rangeStr + tvBadge + segBadge + '</div>' +
+              '<button type="button" class="report-session-link' + (isPar ? ' is-parent' : '') + '" onclick="openVideoFromWatchReport(\'' + dateKey + '\', ' + origIdx + ')">' +
+                '<span>▶</span><span class="report-session-link-text">' + escapeHtml(s.t || 'Video') + '</span>' +
+              '</button>' +
             '</div>' +
             '<div class="report-session-dur' + (isPar ? ' is-parent' : '') + '">' + durStr + '</div>' +
           '</div>'
         );
-      });
+      }
       listEl.innerHTML = rows.join('');
     }
 
+    function openVideoFromWatchReport(dateKey, sessionIdx) {
+      const wr = ensureWatchReportStore();
+      const aud = (reportAudience === 'parent') ? 'parent' : 'kid';
+      const dayObj = wr[aud] && wr[aud][dateKey];
+      const sess = (dayObj && Array.isArray(dayObj.sessions)) ? dayObj.sessions[sessionIdx] : null;
+      if (!sess) {
+        showToast('Không tìm thấy thông tin phiên xem này.', 'error');
+        return;
+      }
+
+      const store = getStore(aud);
+      let targetItem = null;
+      if (sess.vid) {
+        targetItem = store.videos.find(function (v) { return v && v.id === sess.vid; }) || null;
+      }
+      if (!targetItem && sess.yt) {
+        targetItem = store.videos.find(function (v) { return v && v.type === 'video' && v.ytId === sess.yt; }) || null;
+      }
+      if (!targetItem && sess.t) {
+        const lowT = String(sess.t).trim().toLowerCase();
+        targetItem = store.videos.find(function (v) { return v && String(v.title || '').trim().toLowerCase() === lowT; }) || null;
+      }
+      if (!targetItem && sess.yt && /^[a-zA-Z0-9_-]{11}$/.test(sess.yt)) {
+        targetItem = {
+          id: 'hist-' + sess.yt,
+          type: 'video',
+          isDiscover: true,
+          ytId: sess.yt,
+          url: 'https://www.youtube.com/watch?v=' + sess.yt,
+          title: sess.t || ('Video (' + sess.yt + ')'),
+          channel: sess.ch || 'YouTube',
+          thumb: 'https://i.ytimg.com/vi/' + encodeURIComponent(sess.yt) + '/hqdefault.jpg',
+          playlistIds: []
+        };
+      }
+      if (!targetItem) {
+        showToast(sess.tp === 'local' ? '⚠️ Video offline này không còn trên thiết bị.' : '⚠️ Không tìm thấy video này để mở lại.', 'error');
+        return;
+      }
+
+      // v32 (5a): Start from the beginning of the reported segment (pStart)
+      let startSec = 0;
+      if (typeof sess.pStart === 'number' && isFinite(sess.pStart) && sess.pStart >= 0) {
+        startSec = Math.floor(sess.pStart);
+      } else {
+        const wpEntry = getWatchProgressEntry(aud, targetItem);
+        if (wpEntry && wpEntry.cur >= 3) startSec = Math.floor(wpEntry.cur);
+      }
+
+      // v32 (5b): Remember to return to the Report tab when user clicks ✕ Đóng Player
+      reportReturnContext = {
+        active: true,
+        audience: aud,
+        dateKey: dateKey
+      };
+
+      cleanupFrameScrubber('local');
+      cleanupFrameScrubber('edit');
+      watchAudience = aud;
+      activeChannel = getActiveChannelFor(aud);
+      document.getElementById('parentView').classList.add('hidden');
+      document.getElementById('kidView').classList.remove('hidden');
+      renderKidView();
+      updateTimerUI();
+
+      localResumeStartSec = startSec;
+      localResumeStartPaused = false;
+      openPlayer(targetItem, { preserveResume: true, fromReport: true });
+    }
+
     function askClearWatchReport() {
-      const label = reportAudience === 'parent' ? 'Góc Bố/Mẹ' : 'Góc Của Bé';
+      const label = reportAudience === 'parent' ? 'Kênh Bố Mẹ' : 'Kênh Của Bé';
       openConfirmModal(
         'Xóa lịch sử báo cáo?',
         'Toàn bộ dữ liệu thống kê thời gian xem của ' + label + ' sẽ bị xóa sạch.',
@@ -6874,6 +7184,7 @@
     function handleSeekCommit(val) {
       const target = Math.max(0, Number(val) || 0);
       isScrubbing = false;
+      wtStopAndFlush();
       if (isExternalDisplayConnected) {
         tvLastCur = target;
         syncSeekUI(target, tvLastDur);
@@ -7320,18 +7631,19 @@
         saveWatchProgress(true);
       }
       const preserveResume = Boolean(opts && opts.preserveResume);
+      const fromReport = Boolean(opts && opts.fromReport);
       if (!preserveResume) {
         localResumeStartSec = 0;
         localResumeStartPaused = false;
-        // v31: Auto-resume ONLY in Góc Bố/Mẹ for saved warehouse videos (NOT Discover)
-        if (isParentWatchMode() && !item.isDiscover) {
+        // v32: Auto-resume in Kênh Bố Mẹ for BOTH saved warehouse AND Discover videos (NOT Kênh Của Bé)
+        if (isParentWatchMode()) {
           const wpEntry = getWatchProgressEntry('parent', item);
           if (wpEntry && wpEntry.cur >= 3 && (wpEntry.dur <= 0 || (wpEntry.dur - wpEntry.cur) > 5)) {
             localResumeStartSec = Math.floor(wpEntry.cur);
           }
         }
       }
-      if (!isParentWatchMode() && (state.timerLocked || state.remainingSec <= 0)) {
+      if (!fromReport && !isParentWatchMode() && (state.timerLocked || state.remainingSec <= 0)) {
         showTimeUpOverlay();
         return;
       }
@@ -7534,7 +7846,20 @@
         modal.style.removeProperty('--pm-bottom-cut');
       }
       setPlayerBackdrop(false);
-      // v31: Refresh home thumbnails immediately so red watch progress bars reflect latest position
+      // v32 (5b): If opened from Watch Report session list, return straight back to tab 📊 Báo cáo
+      if (reportReturnContext && reportReturnContext.active) {
+        const ctx = reportReturnContext;
+        reportReturnContext = null;
+        pauseKidTimerClockOnly();
+        document.getElementById('kidView').classList.add('hidden');
+        document.getElementById('parentView').classList.remove('hidden');
+        reportAudience = ctx.audience === 'parent' ? 'parent' : 'kid';
+        if (ctx.dateKey) reportSelectedDateKey = ctx.dateKey;
+        switchParentTab('report');
+        window.scrollTo(0, 0);
+        return;
+      }
+      // v31/v32: Refresh home thumbnails immediately so red watch progress bars reflect latest position
       const pvEl = document.getElementById('parentView');
       if (!pvEl || pvEl.classList.contains('hidden')) {
         renderKidView();
@@ -7654,7 +7979,7 @@
         else if (item.type === 'local') badge = '<span class="ps-badge">📁 Offline</span>';
 
         const psStats = buildVideoStatsText(item);
-        const psPct = item.isDiscover ? 0 : getItemWatchProgressPct(item, watchAudience);
+        const psPct = getItemWatchProgressPct(item, watchAudience);
         const psProgHtml = psPct > 0
           ? '<div class="ps-progress-track"><div class="ps-progress-fill" style="width:' + psPct + '%"></div></div>'
           : '';
@@ -7894,7 +8219,7 @@
       isCheckingPin = false;
       const titleMap = {
         unlock: 'Mở khóa hết giờ Bé',
-        parentWatch: 'Mở khóa Góc Bố/Mẹ',
+        parentWatch: 'Mở khóa Kênh Bố Mẹ',
         kidDiscover: 'Mở khóa Đề xuất YouTube',
         parent: 'Nhập mã PIN Bố Mẹ'
       };
@@ -7951,7 +8276,7 @@
       renderKidView();
       updateTimerUI();
       window.scrollTo(0, 0);
-      showToast('🎬 Đã vào Góc Bố/Mẹ (không tính giờ của bé)!', 'success');
+      showToast('🎬 Đã vào Kênh Bố Mẹ (không tính giờ của bé)!', 'success');
     }
 
     function lockBackToKidMode(silent) {
@@ -7971,13 +8296,25 @@
         syncKidTimerToTV();
       }
       window.scrollTo(0, 0);
-      if (!silent) showToast('🔒 Đã khóa Góc Bố/Mẹ và quay về Kênh Bé Xem.');
+      if (!silent) showToast('🔒 Đã khóa Kênh Bố Mẹ và quay về Kênh Của Bé.');
     }
 
     function openParentWatchFromManage() {
+      reportReturnContext = null;
       cleanupFrameScrubber('local');
       cleanupFrameScrubber('edit');
       enterParentWatchMode(false);
+    }
+
+    function openKidWatchFromManage() {
+      reportReturnContext = null;
+      cleanupFrameScrubber('local');
+      cleanupFrameScrubber('edit');
+      if (isParentWatchMode()) {
+        lockBackToKidMode(false);
+        return;
+      }
+      exitParentMode();
     }
 
     function switchManageAudience(aud) {
@@ -7986,11 +8323,11 @@
       const parBtn = document.getElementById('manageAudParentBtn');
       if (kidBtn) {
         kidBtn.classList.toggle('active', manageAudience === 'kid');
-        kidBtn.textContent = '👶 Kho của Bé (' + state.videos.length + ')';
+        kidBtn.textContent = '👶 Kênh Của Bé (' + state.videos.length + ')';
       }
       if (parBtn) {
         parBtn.classList.toggle('active', manageAudience === 'parent');
-        parBtn.textContent = '🔒 Kho Bố/Mẹ (' + ensureParentWarehouse().videos.length + ')';
+        parBtn.textContent = '🔒 Kênh Bố Mẹ (' + ensureParentWarehouse().videos.length + ')';
       }
       renderChannelDatalist();
       renderManagedPlaylists();
@@ -8002,8 +8339,8 @@
     function refreshManageAudienceBadges() {
       const kidBtn = document.getElementById('manageAudKidBtn');
       const parBtn = document.getElementById('manageAudParentBtn');
-      if (kidBtn) kidBtn.textContent = '👶 Kho của Bé (' + state.videos.length + ')';
-      if (parBtn) parBtn.textContent = '🔒 Kho Bố/Mẹ (' + ensureParentWarehouse().videos.length + ')';
+      if (kidBtn) kidBtn.textContent = '👶 Kênh Của Bé (' + state.videos.length + ')';
+      if (parBtn) parBtn.textContent = '🔒 Kênh Bố Mẹ (' + ensureParentWarehouse().videos.length + ')';
     }
 
     function verifyPin() {
@@ -8055,8 +8392,7 @@
       closePlayer();
       document.getElementById('kidView').classList.add('hidden');
       document.getElementById('parentView').classList.remove('hidden');
-      const doneBtn = document.getElementById('exitParentDoneBtn');
-      if (doneBtn) doneBtn.textContent = isParentWatchMode() ? '✕ Xong (Về Góc Bố/Mẹ)' : '✕ Xong (Về Bé Xem)';
+      reportReturnContext = null;
       switchParentTab('videos');
       switchManageAudience(initialAudience || watchAudience || 'kid');
       updateTimerUI();
@@ -9872,7 +10208,7 @@
       const titleEl = document.getElementById('parentVideoListTitle');
       const listEl = document.getElementById('parentVideoList');
       if (!listEl) return;
-      const label = manageAudience === 'parent' ? '🔒 Kho Video Bố/Mẹ' : '👶 Kho Video của Bé';
+      const label = manageAudience === 'parent' ? '🔒 Danh sách Kênh Bố Mẹ' : '👶 Danh sách Kênh Của Bé';
       if (titleEl) titleEl.textContent = label + ' (' + store.videos.length + ')';
 
       listEl.innerHTML = '';
@@ -9932,7 +10268,7 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '31',
+        version: '32',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
@@ -9961,7 +10297,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v31-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v32-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -9969,7 +10305,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v31-backup.json';
+        a.download = 'kenh-be-xem-v32-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -10012,7 +10348,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v31-full-backup.zip',
+          filename: 'kenh-be-xem-v32-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -10270,7 +10606,7 @@
         document.documentElement.classList.add('is-native-app');
         if (isIpadNative()) document.documentElement.classList.add('is-ipad-native');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v31 • Ứng dụng iPad/iPhone độc lập • Báo cáo xem, Tiến độ & Đề xuất YouTube';
+        if (subEl) subEl.textContent = 'Phiên bản v32 • Ứng dụng iPad/iPhone độc lập • Báo cáo Heatmap, Tiến độ & Đề xuất YouTube';
       }
       loadFsPreference();
       injectWebAppManifest();
