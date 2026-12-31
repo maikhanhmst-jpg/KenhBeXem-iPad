@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v29)</title>
+  <title>Kênh Bé Xem (v30)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1940,6 +1940,230 @@
       background: linear-gradient(135deg, #312e81 0%, #1e1b4b 100%);
       color: #ffffff;
     }
+
+    /* ==================== v30: ĐỀ XUẤT YOUTUBE + TÌM KIẾM + THÊM VÀO PLAYLIST ==================== */
+    .channel-chip.chip-discover {
+      background: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%);
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+    .channel-chip.chip-discover.active {
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+    body.parent-watch-mode .channel-chip.chip-discover {
+      background: rgba(37, 99, 235, 0.22);
+      border-color: rgba(96, 165, 250, 0.45);
+      color: #bfdbfe;
+    }
+    body.parent-watch-mode .channel-chip.chip-discover.active {
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      border-color: #93c5fd;
+      color: #ffffff;
+    }
+    .discover-bar {
+      background: #ffffff;
+      border: 2px solid #dbeafe;
+      border-radius: 18px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(30, 64, 175, 0.06);
+    }
+    body.parent-watch-mode .discover-bar {
+      background: #131d33;
+      border-color: rgba(96, 165, 250, 0.3);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+    }
+    .discover-search-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .discover-search-input-wrap {
+      flex: 1;
+      min-width: 210px;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .discover-search-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 38px 0 14px;
+      border-radius: 12px;
+      border: 2px solid #cbd5e1;
+      font-size: 16px;
+      font-weight: 700;
+      background: #f8fafc;
+      color: #0f172a;
+      outline: none;
+    }
+    .discover-search-input:focus {
+      border-color: #3b82f6;
+      background: #ffffff;
+    }
+    body.parent-watch-mode .discover-search-input {
+      background: #0b1120;
+      border-color: rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+    }
+    body.parent-watch-mode .discover-search-input:focus {
+      border-color: #60a5fa;
+    }
+    .discover-clear-btn {
+      position: absolute;
+      right: 8px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(100, 116, 139, 0.22);
+      color: inherit;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .discover-history-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 9px;
+      align-items: center;
+    }
+    .discover-hist-chip {
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      color: #334155;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    body.parent-watch-mode .discover-hist-chip {
+      background: #1e293b;
+      border-color: rgba(148, 163, 184, 0.3);
+      color: #cbd5e1;
+    }
+    .discover-status-row {
+      margin-top: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    body.parent-watch-mode .discover-status-row { color: #94a3b8; }
+    .card-footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .discover-card-add-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      color: #ffffff;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .discover-card-add-btn.saved {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    .discover-dur-badge {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      background: rgba(0, 0, 0, 0.82);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+    .discover-more-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 18px 0 8px 0;
+    }
+    .discover-pl-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      margin: 10px 0 14px 0;
+    }
+    .discover-pl-opt {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 2px solid #e2e8f0;
+      background: #f8fafc;
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 14px;
+      color: #0f172a;
+    }
+    .discover-pl-opt input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      accent-color: #2563eb;
+      flex-shrink: 0;
+    }
+    .resume-preview-card {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      text-align: left;
+      background: #f1f5f9;
+      border: 2px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 10px;
+      margin: 14px 0 18px 0;
+    }
+    .resume-preview-thumb {
+      width: 104px;
+      height: 60px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #0f172a;
+      flex-shrink: 0;
+    }
+    .hud-save-discover-btn {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(37, 99, 235, 0.88);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .hud-save-discover-btn.saved {
+      background: rgba(22, 163, 74, 0.9);
+    }
   </style>
 </head>
 <body>
@@ -1949,7 +2173,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Bé Xem <span class="v-badge">v29</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Bé Xem <span class="v-badge">v30</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -1963,7 +2187,26 @@
 
     <main class="kid-main">
       <nav id="channelTabs" class="channel-bar" aria-label="Lọc theo kênh"></nav>
+      <!-- v30: Thanh tìm kiếm & điều khiển của thẻ lọc Đề xuất YouTube -->
+      <div id="discoverBar" class="discover-bar hidden">
+        <form class="discover-search-row" onsubmit="handleDiscoverSearchSubmit(event)">
+          <div class="discover-search-input-wrap">
+            <input id="discoverSearchInput" type="search" class="discover-search-input"
+                   placeholder="🔍 Tìm video bất kỳ trên YouTube..." autocomplete="off" />
+            <button id="discoverClearBtn" type="button" class="discover-clear-btn hidden" onclick="clearDiscoverSearch()" aria-label="Xóa từ khóa">✕</button>
+          </div>
+          <button type="submit" class="btn btn-primary">🔍 Tìm</button>
+          <button id="discoverRefreshBtn" type="button" class="btn btn-soft" onclick="refreshDiscoverFeed()">🔄 Đổi đề xuất</button>
+        </form>
+        <div id="discoverHistoryRow" class="discover-history-row hidden"></div>
+        <div class="discover-status-row">
+          <span id="discoverStatusText">Đề xuất video mới ngoài danh sách đã lưu</span>
+        </div>
+      </div>
       <section id="videoGrid" class="video-grid"></section>
+      <div id="discoverMoreWrap" class="discover-more-wrap hidden">
+        <button id="discoverMoreBtn" type="button" class="btn btn-soft" onclick="loadMoreDiscoverVideos()">⬇ Tải thêm video YouTube</button>
+      </div>
       <div id="kidEmptyState" class="empty-state hidden">
         <div id="emptyStateIcon" style="font-size: 50px; margin-bottom: 10px;">🎈</div>
         <h2 id="emptyStateTitle" style="margin: 0 0 8px 0; font-size: 20px; font-weight: 900;">Chưa có video nào</h2>
@@ -2024,10 +2267,11 @@
         <div id="hudTimerPill">⏰ 30:00</div>
       </div>
 
-      <!-- Thanh trên: nút đóng + tên video (tự ẩn sau 3.5s khi đang phát) -->
+      <!-- Thanh trên: nút đóng + tên video + nút lưu nhanh video đề xuất -->
       <div id="playerTopHud">
         <button type="button" class="hud-close-btn" onclick="closePlayer()" aria-label="Đóng trình phát">✕</button>
         <div id="hudVideoTitle">Đang phát video</div>
+        <button id="hudSaveDiscoverBtn" type="button" class="hud-save-discover-btn hidden" onclick="openDiscoverAddFromPlayer()">➕ Lưu</button>
         <button id="psToggleBtn" type="button" class="hud-close-btn ps-toggle-btn" onclick="togglePlayerSidebar()" aria-label="Ẩn hoặc hiện danh sách video" title="Danh sách video">☰</button>
       </div>
 
@@ -2094,7 +2338,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v29 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v30 • Lưu cục bộ trên thiết bị</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
           <button type="button" class="btn btn-soft" onclick="openParentWatchFromManage()">🎬 Xem Góc Bố/Mẹ</button>
@@ -2519,6 +2763,55 @@
     </div>
   </div>
 
+  <!-- ==================== v30: DISCOVER ADD VIDEO TO PLAYLIST / CHANNEL MODAL ==================== -->
+  <div id="discoverAddModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Lưu video từ Đề xuất YouTube">
+    <div class="modal-card" style="max-width:440px;">
+      <h3 style="margin:0 0 10px 0; font-size:19px; font-weight:900;">➕ Lưu video vào ứng dụng</h3>
+      <div class="resume-preview-card" style="margin:0 0 12px 0;">
+        <img id="discoverAddThumb" class="resume-preview-thumb" alt="" />
+        <div style="min-width:0; flex:1;">
+          <div id="discoverAddTitle" style="font-size:14px; font-weight:900; color:#0f172a; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;"></div>
+          <div id="discoverAddChannel" style="font-size:12.5px; font-weight:700; color:#475569; margin-top:4px;"></div>
+        </div>
+      </div>
+
+      <div class="audience-switcher" style="margin-bottom:10px;">
+        <button type="button" id="discoverAddAudKidBtn" class="audience-switch-btn active" onclick="setDiscoverAddAudience('kid')">👶 Kho của Bé</button>
+        <button type="button" id="discoverAddAudParentBtn" class="audience-switch-btn is-parent-tab" onclick="setDiscoverAddAudience('parent')">🔒 Kho Bố/Mẹ</button>
+      </div>
+
+      <div style="font-size:13px; font-weight:800; color:#334155;">Chọn Playlist đã import (tùy chọn):</div>
+      <div id="discoverAddPlaylistList" class="discover-pl-list"></div>
+      <p id="discoverAddHint" style="margin:0 0 14px 0; font-size:12.5px; color:var(--muted); line-height:1.45;"></p>
+
+      <div style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;">
+        <button type="button" class="btn btn-soft" onclick="closeDiscoverAddModal()">Hủy</button>
+        <button id="discoverAddConfirmBtn" type="button" class="btn btn-primary" onclick="confirmDiscoverAddVideo()">➕ Thêm vào kênh gốc</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== v30: PARENT RESUME PLAYBACK MODAL ==================== -->
+  <div id="parentResumeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Tiếp tục xem video Bố Mẹ">
+    <div class="modal-card" style="text-align:center; max-width:420px;">
+      <div style="font-size:38px;">🎬</div>
+      <h3 style="margin:4px 0 0 0; font-size:20px; font-weight:900;">Tiếp tục xem ở Góc Bố/Mẹ?</h3>
+      <p style="margin:6px 0 0 0; font-size:13.5px; color:var(--muted);">Bạn đang xem dở video này ở lần trước:</p>
+      <div class="resume-preview-card">
+        <img id="parentResumeThumb" class="resume-preview-thumb" alt="" />
+        <div style="min-width:0; flex:1;">
+          <div id="parentResumeTitle" style="font-size:14.5px; font-weight:900; color:#0f172a; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;"></div>
+          <div id="parentResumeChannel" style="font-size:12.5px; font-weight:700; color:#475569; margin-top:3px;"></div>
+          <div id="parentResumeTimeBadge" style="font-size:12.5px; font-weight:900; color:#2563eb; margin-top:4px;"></div>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button id="parentResumePlayBtn" type="button" class="btn btn-primary" style="width:100%; padding:13px 16px; font-size:15px;" onclick="confirmResumeParentVideo()">▶ Tiếp tục phát tại mốc đã dừng</button>
+        <button type="button" class="btn btn-soft" style="width:100%; padding:12px 16px; font-size:14.5px;" onclick="dismissParentResumeModal()">📋 Về màn hình chính (Góc Bố/Mẹ)</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Hidden host for extracting playlist video IDs -->
   <div id="ytExtractorHost" aria-hidden="true" style="position:fixed; left:-9999px; top:-9999px; width:200px; height:200px; opacity:0.01; pointer-events:none; overflow:hidden;"></div>
 
@@ -2530,8 +2823,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v29';
+    const STORAGE_KEY = 'kenh_be_xem_state_v30';
+    const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v29',
       'kenh_be_xem_state_v28',
       'kenh_be_xem_state_v27',
       'kenh_be_xem_state_v26',
@@ -2577,10 +2872,13 @@
         timerLocked: false,
         channels: [],
         playlists: [],
+        discoverHistory: [],
+        parentLastPlayback: null,
         parent: {
           channels: [],
           playlists: [],
-          videos: []
+          videos: [],
+          discoverHistory: []
         },
         videos: [
           {
@@ -2618,6 +2916,15 @@
     const activeChannelByAudience = { kid: 'ALL', parent: 'ALL' };
     let activeChannel = 'ALL';
     let currentPlayingItem = null;
+    // v30: YouTube Discover + Search state (PIN-locked in Kid Mode, unlocked in Parent Watch Mode)
+    let kidDiscoverUnlocked = false;
+    const discoverState = {
+      kid: { items: [], query: '', mode: 'next', continuation: '', loading: false, error: '', seedIdx: 0 },
+      parent: { items: [], query: '', mode: 'next', continuation: '', loading: false, error: '', seedIdx: 0 }
+    };
+    let discoverAddTargetItem = null;
+    let discoverAddAudience = 'kid';
+    let lastParentProgressSavedAt = 0;
 
     // YouTube IFrame API state
     let ytApiInjected = false;
@@ -2827,6 +3134,7 @@
         channel: String(v.channel || 'Khác').trim(),
         channelId: v.channelId || '',
         playlistIds: Array.isArray(v.playlistIds) ? v.playlistIds.filter(function (x) { return typeof x === 'string' && x; }) : [],
+        pinnedPlaylistIds: Array.isArray(v.pinnedPlaylistIds) ? v.pinnedPlaylistIds.filter(function (x) { return typeof x === 'string' && x; }) : [],
         manualAdded: Boolean(v.manualAdded),
         thumb: String(v.thumb || v.thumbnail || v.thumbUrl || '')
       };
@@ -2894,10 +3202,15 @@
           timerLocked: timerLocked,
           channels: channels,
           playlists: playlists,
+          discoverHistory: Array.isArray(parsed.discoverHistory) ? parsed.discoverHistory.slice(0, 6) : [],
+          parentLastPlayback: (parsed.parentLastPlayback && typeof parsed.parentLastPlayback === 'object' && parsed.parentLastPlayback.videoId)
+            ? parsed.parentLastPlayback
+            : null,
           parent: {
             channels: parentChannels,
             playlists: parentPlaylists,
-            videos: parentVideos
+            videos: parentVideos,
+            discoverHistory: Array.isArray(rawParent.discoverHistory) ? rawParent.discoverHistory.slice(0, 6) : []
           },
           videos: videos
         };
@@ -3558,10 +3871,27 @@
       }).length;
     }
 
+    function isDiscoverActive() {
+      return getActiveChannelFor(watchAudience) === 'DISCOVER';
+    }
+
+    function getDiscoverState(audience) {
+      return discoverState[(audience || watchAudience) === 'parent' ? 'parent' : 'kid'];
+    }
+
+    function isYtVideoInStore(ytId, audience) {
+      if (!ytId) return false;
+      const store = getStore(audience || watchAudience);
+      return store.videos.some(function (v) { return v && v.type === 'video' && v.ytId === ytId; });
+    }
+
     function getFilteredVideos() {
       const store = getWatchStore();
       const chFilter = getActiveChannelFor(watchAudience);
       activeChannel = chFilter;
+      if (chFilter === 'DISCOVER') {
+        return getDiscoverState(watchAudience).items || [];
+      }
       if (chFilter === 'ALL') return store.videos;
       if (typeof chFilter === 'string' && chFilter.indexOf('pl:') === 0) {
         const lid = chFilter.slice(3);
@@ -3577,11 +3907,36 @@
     function isActiveFilterValid(channels, playlists) {
       const chFilter = getActiveChannelFor(watchAudience);
       if (chFilter === 'ALL') return true;
+      if (chFilter === 'DISCOVER') {
+        return isParentWatchMode() || kidDiscoverUnlocked;
+      }
       if (typeof chFilter === 'string' && chFilter.indexOf('pl:') === 0) {
         const lid = chFilter.slice(3);
         return playlists.some(function (pl) { return pl.listId === lid; });
       }
       return channels.indexOf(chFilter) !== -1;
+    }
+
+    function selectWatchFilter(val) {
+      if (val === 'DISCOVER') {
+        if (!isParentWatchMode() && !kidDiscoverUnlocked) {
+          openPinModal('kidDiscover');
+          return;
+        }
+        setActiveChannelFor(watchAudience, 'DISCOVER');
+        renderKidView();
+        const ds = getDiscoverState(watchAudience);
+        if (!ds.loading && ds.items.length === 0) {
+          loadDiscoverFeed(false);
+        }
+        return;
+      }
+      // Leaving Discover tab in Kid Mode automatically re-locks Discover PIN
+      if (!isParentWatchMode() && kidDiscoverUnlocked) {
+        kidDiscoverUnlocked = false;
+      }
+      setActiveChannelFor(watchAudience, val);
+      renderKidView();
     }
 
     function syncWatchAudienceChrome() {
@@ -3600,8 +3955,8 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Góc Bố/Mẹ <span class="v-badge">v29</span>'
-          : 'Kênh Bé Xem <span class="v-badge">v29</span>';
+          ? 'Góc Bố/Mẹ <span class="v-badge">v30</span>'
+          : 'Kênh Bé Xem <span class="v-badge">v30</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
@@ -3632,72 +3987,438 @@
       const chFilter = getActiveChannelFor(watchAudience);
 
       tabsEl.innerHTML = '';
-      if (store.videos.length > 0 || playlists.length > 0) {
-        const allBtn = document.createElement('button');
-        allBtn.type = 'button';
-        allBtn.className = 'channel-chip chip-all' + (chFilter === 'ALL' ? ' active' : '');
-        allBtn.innerHTML = '<span>✨ Tất cả</span><span class="chip-count">' + store.videos.length + '</span>';
-        allBtn.onclick = function () { setActiveChannelFor(watchAudience, 'ALL'); renderKidView(); };
-        tabsEl.appendChild(allBtn);
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = 'channel-chip chip-all' + (chFilter === 'ALL' ? ' active' : '');
+      allBtn.innerHTML = '<span>✨ Tất cả</span><span class="chip-count">' + store.videos.length + '</span>';
+      allBtn.onclick = function () { selectWatchFilter('ALL'); };
+      tabsEl.appendChild(allBtn);
 
-        // Thẻ lọc Playlist đã import (riêng theo kho Bé hoặc Bố/Mẹ)
-        playlists.forEach(function (pl) {
-          const val = 'pl:' + pl.listId;
-          const count = countPlaylistVideos(pl.listId, watchAudience);
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'channel-chip chip-pl' + (chFilter === val ? ' active' : '');
-          btn.innerHTML = '<span>📑 ' + escapeHtml(pl.name || 'Playlist') + '</span><span class="chip-count">' + count + '</span>';
-          btn.onclick = function () { setActiveChannelFor(watchAudience, val); renderKidView(); };
-          tabsEl.appendChild(btn);
-        });
+      // v30: Thẻ lọc Đề xuất YouTube (khóa PIN ở Góc Của Bé, mở sẵn ở Góc Bố/Mẹ)
+      const discBtn = document.createElement('button');
+      discBtn.type = 'button';
+      discBtn.className = 'channel-chip chip-discover' + (chFilter === 'DISCOVER' ? ' active' : '');
+      const discLocked = !isParentWatchMode() && !kidDiscoverUnlocked;
+      discBtn.innerHTML = '<span>' + (discLocked ? '🔒 ' : '') + '🌐 Đề xuất YouTube</span>';
+      discBtn.onclick = function () { selectWatchFilter('DISCOVER'); };
+      tabsEl.appendChild(discBtn);
 
-        // Các thẻ lọc tên kênh gốc
-        channels.forEach(function (ch, idx) {
-          const count = store.videos.filter(function (v) { return ((v.channel || 'Khác').trim() || 'Khác') === ch; }).length;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'channel-chip chip-c' + (idx % 7) + (chFilter === ch ? ' active' : '');
-          btn.innerHTML = '<span class="chip-dot"></span><span>' + escapeHtml(ch) + '</span><span class="chip-count">' + count + '</span>';
-          btn.onclick = function () { setActiveChannelFor(watchAudience, ch); renderKidView(); };
-          tabsEl.appendChild(btn);
-        });
-      }
+      // Thẻ lọc Playlist đã import (riêng theo kho Bé hoặc Bố/Mẹ)
+      playlists.forEach(function (pl) {
+        const val = 'pl:' + pl.listId;
+        const count = countPlaylistVideos(pl.listId, watchAudience);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'channel-chip chip-pl' + (chFilter === val ? ' active' : '');
+        btn.innerHTML = '<span>📑 ' + escapeHtml(pl.name || 'Playlist') + '</span><span class="chip-count">' + count + '</span>';
+        btn.onclick = function () { selectWatchFilter(val); };
+        tabsEl.appendChild(btn);
+      });
+
+      // Các thẻ lọc tên kênh gốc
+      channels.forEach(function (ch, idx) {
+        const count = store.videos.filter(function (v) { return ((v.channel || 'Khác').trim() || 'Khác') === ch; }).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'channel-chip chip-c' + (idx % 7) + (chFilter === ch ? ' active' : '');
+        btn.innerHTML = '<span class="chip-dot"></span><span>' + escapeHtml(ch) + '</span><span class="chip-count">' + count + '</span>';
+        btn.onclick = function () { selectWatchFilter(ch); };
+        tabsEl.appendChild(btn);
+      });
+
+      const isDisc = chFilter === 'DISCOVER';
+      const discBar = document.getElementById('discoverBar');
+      const discMoreWrap = document.getElementById('discoverMoreWrap');
+      if (discBar) discBar.classList.toggle('hidden', !isDisc);
+      if (isDisc) renderDiscoverBarUI();
 
       const list = getFilteredVideos();
       gridEl.innerHTML = '';
+      if (discMoreWrap) {
+        const ds = getDiscoverState(watchAudience);
+        const showMore = isDisc && list.length > 0 && (Boolean(ds.continuation) || !ds.query);
+        discMoreWrap.classList.toggle('hidden', !showMore);
+        const moreBtn = document.getElementById('discoverMoreBtn');
+        if (moreBtn) {
+          moreBtn.disabled = Boolean(ds.loading);
+          moreBtn.textContent = ds.loading ? '⏳ Đang tải thêm...' : '⬇ Tải thêm video YouTube';
+        }
+      }
+
       if (list.length === 0) {
+        if (isDisc) {
+          emptyEl.classList.add('hidden');
+          const ds = getDiscoverState(watchAudience);
+          const msg = ds.loading
+            ? '⏳ Đang tải danh sách video đề xuất từ YouTube...'
+            : (ds.error || 'Chưa có video đề xuất. Nhấn "🔄 Đổi đề xuất" hoặc nhập từ khóa để tìm video YouTube!');
+          gridEl.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:34px 16px; color:var(--muted); font-weight:800;">' + escapeHtml(msg) + '</div>';
+          return;
+        }
         emptyEl.classList.remove('hidden');
         return;
       }
       emptyEl.classList.add('hidden');
 
       list.forEach(function (item) {
-        const card = document.createElement('button');
-        card.type = 'button';
+        const card = document.createElement('div');
         card.className = 'video-card';
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
         card.onclick = function () { openPlayer(item); };
 
         let badgeHtml = '';
         if (item.type === 'playlist') badgeHtml = '<span class="thumb-badge">📑 Playlist</span>';
         else if (item.type === 'local') badgeHtml = '<span class="thumb-badge local">📁 Trên máy</span>';
+        const durBadge = (isDisc && item.duration)
+          ? '<span class="discover-dur-badge">' + escapeHtml(item.duration) + '</span>'
+          : '';
 
         const thumbUrl = getVideoThumbUrl(item);
         const safeYtId = item.type === 'video' ? escapeHtml(item.ytId) : '';
         const safeLabel = escapeHtml(item.type === 'local' ? 'Video trên máy' : (item.type === 'playlist' ? 'Playlist' : 'Video'));
 
+        let footerHtml = '<p class="card-channel">' + (item.type === 'local' ? '📁 ' : '📺 ') + escapeHtml(item.channel || 'Khác') + '</p>';
+        if (isDisc) {
+          const alreadySaved = isYtVideoInStore(item.ytId, watchAudience);
+          footerHtml =
+            '<div class="card-footer-row">' +
+              '<p class="card-channel" style="margin:0; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📺 ' + escapeHtml(item.channel || 'YouTube') + '</p>' +
+              '<button type="button" class="discover-card-add-btn' + (alreadySaved ? ' saved' : '') + '">' + (alreadySaved ? '✓ Đã thêm' : '➕ Thêm') + '</button>' +
+            '</div>';
+        }
+
         card.innerHTML =
           '<div class="thumb-wrap">' +
             '<img src="' + escapeHtml(thumbUrl) + '" alt="' + escapeHtml(item.title) + '" loading="lazy" onerror="handleThumbError(this, \'' + safeYtId + '\', \'' + safeLabel + '\')" />' +
             badgeHtml +
+            durBadge +
             '<div class="thumb-play-pill">▶</div>' +
           '</div>' +
           '<div class="card-body">' +
-            '<h3 class="card-title">' + escapeHtml(item.title || 'Video cho bé') + '</h3>' +
-            '<p class="card-channel">' + (item.type === 'local' ? '📁 ' : '📺 ') + escapeHtml(item.channel || 'Khác') + '</p>' +
+            '<h3 class="card-title">' + escapeHtml(item.title || 'Video') + '</h3>' +
+            footerHtml +
           '</div>';
+
+        if (isDisc) {
+          const addBtn = card.querySelector('.discover-card-add-btn');
+          if (addBtn) {
+            addBtn.onclick = function (ev) {
+              ev.stopPropagation();
+              openDiscoverAddModal(item);
+            };
+          }
+        }
         gridEl.appendChild(card);
       });
+    }
+
+    // ==================== v30: YOUTUBE DISCOVER + SEARCH + ADD TO PLAYLIST/CHANNEL ====================
+    function renderDiscoverBarUI() {
+      const ds = getDiscoverState(watchAudience);
+      const inp = document.getElementById('discoverSearchInput');
+      const clr = document.getElementById('discoverClearBtn');
+      const st = document.getElementById('discoverStatusText');
+      const histRow = document.getElementById('discoverHistoryRow');
+      const refBtn = document.getElementById('discoverRefreshBtn');
+
+      if (inp && document.activeElement !== inp) inp.value = ds.query || '';
+      if (clr) clr.classList.toggle('hidden', !ds.query);
+      if (refBtn) refBtn.disabled = Boolean(ds.loading);
+      if (st) {
+        if (ds.loading) {
+          st.textContent = ds.query ? ('⏳ Đang tìm "' + ds.query + '" trên YouTube...') : '⏳ Đang tải đề xuất YouTube mới...';
+        } else if (ds.error) {
+          st.textContent = '⚠️ ' + ds.error;
+        } else if (ds.query) {
+          st.textContent = '🔎 Kết quả YouTube cho "' + ds.query + '" (' + ds.items.length + ' video)';
+        } else {
+          st.textContent = '🌐 Đề xuất video YouTube mới ngoài danh sách đã lưu (' + ds.items.length + ' video)';
+        }
+      }
+
+      if (histRow) {
+        const store = getWatchStore();
+        const hist = Array.isArray(store.discoverHistory) ? store.discoverHistory : [];
+        if (hist.length === 0) {
+          histRow.classList.add('hidden');
+          histRow.innerHTML = '';
+        } else {
+          histRow.classList.remove('hidden');
+          histRow.innerHTML = '<span style="font-size:11.5px; font-weight:800; color:var(--muted);">Gần đây:</span>';
+          hist.forEach(function (term) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'discover-hist-chip';
+            b.textContent = term;
+            b.onclick = function () {
+              const i = document.getElementById('discoverSearchInput');
+              if (i) i.value = term;
+              runDiscoverSearch(term);
+            };
+            histRow.appendChild(b);
+          });
+        }
+      }
+    }
+
+    function pushDiscoverHistory(query) {
+      const q = String(query || '').trim();
+      if (!q) return;
+      const store = getWatchStore();
+      if (!Array.isArray(store.discoverHistory)) store.discoverHistory = [];
+      store.discoverHistory = [q].concat(store.discoverHistory.filter(function (x) { return x.toLowerCase() !== q.toLowerCase(); })).slice(0, 6);
+      saveState();
+    }
+
+    function pickDiscoverSeeds(audience, offset) {
+      const store = getStore(audience);
+      const ytVideos = store.videos.filter(function (v) { return v && v.type === 'video' && v.ytId && /^[a-zA-Z0-9_-]{11}$/.test(v.ytId); });
+      if (ytVideos.length === 0) return [];
+      const start = Math.abs(Number(offset) || 0) % ytVideos.length;
+      const ordered = ytVideos.slice(start).concat(ytVideos.slice(0, start));
+      return ordered.slice(0, 3).map(function (v) { return v.ytId; });
+    }
+
+    async function loadDiscoverFeed(append) {
+      const aud = watchAudience;
+      const ds = getDiscoverState(aud);
+      if (ds.loading) return;
+      ds.loading = true;
+      ds.error = '';
+      if (!append) {
+        ds.items = [];
+        ds.continuation = '';
+      }
+      renderKidView();
+
+      try {
+        let endpoint = '/api/yt/discover';
+        let body = { audience: aud };
+        if (ds.query) {
+          endpoint = '/api/yt/search';
+          body = append && ds.continuation ? { query: ds.query, token: ds.continuation } : { query: ds.query };
+        } else if (append && ds.continuation) {
+          body = { audience: aud, token: ds.continuation, mode: ds.mode || 'next' };
+        } else {
+          if (append) ds.seedIdx = (ds.seedIdx || 0) + 1;
+          body = { audience: aud, seeds: pickDiscoverSeeds(aud, ds.seedIdx) };
+        }
+
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) throw new Error('Không kết nối được dịch vụ đề xuất YouTube.');
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Không tải được video từ YouTube.');
+
+        const rawItems = Array.isArray(data.items) ? data.items : [];
+        const existingInFeed = {};
+        ds.items.forEach(function (x) { if (x && x.ytId) existingInFeed[x.ytId] = true; });
+
+        const mapped = [];
+        rawItems.forEach(function (r) {
+          if (!r || !r.ytId || existingInFeed[r.ytId]) return;
+          // In auto-Discover mode (no search query), strictly exclude videos already added to this warehouse!
+          if (!ds.query && isYtVideoInStore(r.ytId, aud)) return;
+          existingInFeed[r.ytId] = true;
+          mapped.push({
+            id: 'disc-' + r.ytId,
+            type: 'video',
+            isDiscover: true,
+            ytId: r.ytId,
+            url: r.url || ('https://www.youtube.com/watch?v=' + r.ytId),
+            title: r.title || ('Video (' + r.ytId + ')'),
+            channel: r.channel || 'YouTube',
+            duration: r.duration || '',
+            thumb: r.thumb || ('https://i.ytimg.com/vi/' + encodeURIComponent(r.ytId) + '/hqdefault.jpg'),
+            playlistIds: []
+          });
+        });
+
+        ds.items = append ? ds.items.concat(mapped) : mapped;
+        ds.mode = data.mode || ds.mode || 'next';
+        ds.continuation = data.continuation || '';
+      } catch (err) {
+        ds.error = (err && err.message) ? err.message : 'Không tải được đề xuất YouTube (kiểm tra Wi-Fi).';
+      } finally {
+        ds.loading = false;
+        if (watchAudience === aud) {
+          renderKidView();
+          const modal = document.getElementById('playerModal');
+          if (modal && !modal.classList.contains('hidden')) renderPlayerSidebar(false);
+        }
+      }
+    }
+
+    function handleDiscoverSearchSubmit(ev) {
+      if (ev) ev.preventDefault();
+      const inp = document.getElementById('discoverSearchInput');
+      const q = inp ? inp.value.trim() : '';
+      runDiscoverSearch(q);
+    }
+
+    function runDiscoverSearch(q) {
+      const ds = getDiscoverState(watchAudience);
+      ds.query = String(q || '').trim();
+      ds.continuation = '';
+      if (ds.query) pushDiscoverHistory(ds.query);
+      loadDiscoverFeed(false);
+    }
+
+    function clearDiscoverSearch() {
+      const inp = document.getElementById('discoverSearchInput');
+      if (inp) inp.value = '';
+      const ds = getDiscoverState(watchAudience);
+      ds.query = '';
+      ds.continuation = '';
+      loadDiscoverFeed(false);
+    }
+
+    function refreshDiscoverFeed() {
+      const ds = getDiscoverState(watchAudience);
+      ds.continuation = '';
+      if (!ds.query) ds.seedIdx = (ds.seedIdx || 0) + 1;
+      loadDiscoverFeed(false);
+    }
+
+    function loadMoreDiscoverVideos() {
+      loadDiscoverFeed(true);
+    }
+
+    function openDiscoverAddFromPlayer() {
+      if (!currentPlayingItem || currentPlayingItem.type !== 'video' || !currentPlayingItem.ytId) return;
+      openDiscoverAddModal(currentPlayingItem);
+    }
+
+    function openDiscoverAddModal(item) {
+      if (!item || !item.ytId) return;
+      discoverAddTargetItem = item;
+      discoverAddAudience = watchAudience;
+      document.getElementById('discoverAddThumb').src = getVideoThumbUrl(item);
+      document.getElementById('discoverAddTitle').textContent = item.title || 'Video YouTube';
+      document.getElementById('discoverAddChannel').textContent = '📺 Kênh gốc: ' + (item.channel || 'YouTube');
+      setDiscoverAddAudience(discoverAddAudience);
+      document.getElementById('discoverAddModal').classList.remove('hidden');
+    }
+
+    function closeDiscoverAddModal() {
+      discoverAddTargetItem = null;
+      document.getElementById('discoverAddModal').classList.add('hidden');
+    }
+
+    function setDiscoverAddAudience(aud) {
+      discoverAddAudience = aud === 'parent' ? 'parent' : 'kid';
+      const kidBtn = document.getElementById('discoverAddAudKidBtn');
+      const parBtn = document.getElementById('discoverAddAudParentBtn');
+      if (kidBtn) kidBtn.classList.toggle('active', discoverAddAudience === 'kid');
+      if (parBtn) parBtn.classList.toggle('active', discoverAddAudience === 'parent');
+      renderDiscoverAddPlaylists();
+    }
+
+    function renderDiscoverAddPlaylists() {
+      const listEl = document.getElementById('discoverAddPlaylistList');
+      if (!listEl) return;
+      const pls = getTrackedPlaylists(discoverAddAudience);
+      const store = getStore(discoverAddAudience);
+      const existing = discoverAddTargetItem
+        ? store.videos.find(function (v) { return v && v.type === 'video' && v.ytId === discoverAddTargetItem.ytId; })
+        : null;
+      const existingPlIds = (existing && Array.isArray(existing.playlistIds)) ? existing.playlistIds : [];
+
+      listEl.innerHTML = '';
+      if (pls.length === 0) {
+        listEl.innerHTML = '<div style="font-size:13px; color:var(--muted); padding:8px 4px;">Chưa có Playlist nào được import trong kho này. Video sẽ được lưu thẳng vào thẻ kênh gốc.</div>';
+      } else {
+        pls.forEach(function (pl) {
+          const checked = existingPlIds.indexOf(pl.listId) !== -1;
+          const lbl = document.createElement('label');
+          lbl.className = 'discover-pl-opt';
+          lbl.innerHTML =
+            '<input type="checkbox" value="' + escapeHtml(pl.listId) + '"' + (checked ? ' checked' : '') + ' onchange="updateDiscoverAddSubmitLabel()" />' +
+            '<span>📑 ' + escapeHtml(pl.name || 'Playlist') + '</span>';
+          listEl.appendChild(lbl);
+        });
+      }
+      updateDiscoverAddSubmitLabel();
+    }
+
+    function updateDiscoverAddSubmitLabel() {
+      const btn = document.getElementById('discoverAddConfirmBtn');
+      const hint = document.getElementById('discoverAddHint');
+      const checks = Array.from(document.querySelectorAll('#discoverAddPlaylistList input[type="checkbox"]:checked'));
+      const chName = (discoverAddTargetItem && discoverAddTargetItem.channel) || 'YouTube';
+      const audName = discoverAddAudience === 'parent' ? 'Kho Bố/Mẹ' : 'Kho của Bé';
+      if (checks.length > 0) {
+        if (btn) btn.textContent = '💾 Lưu vào ' + checks.length + ' Playlist đã chọn';
+        if (hint) hint.textContent = 'Video sẽ xuất hiện trong Playlist đã chọn, đồng thời vẫn hiển thị dưới thẻ kênh gốc "' + chName + '" (' + audName + ') và không bị mất khi Cập nhật Playlist.';
+      } else {
+        if (btn) btn.textContent = '➕ Thêm vào kênh gốc (' + chName + ')';
+        if (hint) hint.textContent = 'Không chọn Playlist cụ thể → video sẽ được thêm trực tiếp vào ' + audName + ' dưới thẻ lọc kênh gốc "' + chName + '".';
+      }
+    }
+
+    function confirmDiscoverAddVideo() {
+      const item = discoverAddTargetItem;
+      if (!item || !item.ytId) return;
+      const store = getStore(discoverAddAudience);
+      const selectedListIds = Array.from(document.querySelectorAll('#discoverAddPlaylistList input[type="checkbox"]:checked'))
+        .map(function (c) { return c.value; })
+        .filter(Boolean);
+
+      const channelName = (item.channel || 'Khác').trim() || 'Khác';
+      let existing = store.videos.find(function (v) { return v && v.type === 'video' && v.ytId === item.ytId; });
+      if (existing) {
+        if (!Array.isArray(existing.playlistIds)) existing.playlistIds = [];
+        if (!Array.isArray(existing.pinnedPlaylistIds)) existing.pinnedPlaylistIds = [];
+        selectedListIds.forEach(function (lid) {
+          if (existing.playlistIds.indexOf(lid) === -1) existing.playlistIds.push(lid);
+          if (existing.pinnedPlaylistIds.indexOf(lid) === -1) existing.pinnedPlaylistIds.push(lid);
+        });
+        existing.manualAdded = true;
+        if (!existing.channel || existing.channel === 'Khác') existing.channel = channelName;
+      } else {
+        store.videos.unshift({
+          id: 'vid-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          type: 'video',
+          ytId: item.ytId,
+          url: item.url || ('https://www.youtube.com/watch?v=' + item.ytId),
+          title: item.title || ('Video (' + item.ytId + ')'),
+          channel: channelName,
+          thumb: item.thumb || ('https://i.ytimg.com/vi/' + encodeURIComponent(item.ytId) + '/hqdefault.jpg'),
+          playlistIds: selectedListIds.slice(),
+          pinnedPlaylistIds: selectedListIds.slice(),
+          manualAdded: true
+        });
+      }
+
+      saveState();
+      closeDiscoverAddModal();
+      renderKidView();
+      updateHudSaveDiscoverBtn();
+      if (!document.getElementById('parentView').classList.contains('hidden')) {
+        renderChannelDatalist();
+        renderManagedPlaylists();
+        renderParentVideoList();
+      }
+      const destMsg = selectedListIds.length > 0
+        ? ('đã thêm vào ' + selectedListIds.length + ' playlist & kênh "' + channelName + '"')
+        : ('đã thêm vào kênh gốc "' + channelName + '"');
+      showToast('✅ Đã lưu "' + (item.title || 'video') + '" (' + destMsg + ')!', 'success');
+    }
+
+    function updateHudSaveDiscoverBtn() {
+      const btn = document.getElementById('hudSaveDiscoverBtn');
+      if (!btn) return;
+      const show = Boolean(currentPlayingItem && currentPlayingItem.isDiscover && currentPlayingItem.type === 'video' && currentPlayingItem.ytId);
+      btn.classList.toggle('hidden', !show);
+      if (show) {
+        const saved = isYtVideoInStore(currentPlayingItem.ytId, watchAudience);
+        btn.classList.toggle('saved', saved);
+        btn.textContent = saved ? '✓ Đã lưu' : '➕ Lưu';
+      }
     }
 
     // ==================== GLOBAL ZOOM LOCK & BEST-FIT VIEWPORT ====================
@@ -4617,6 +5338,7 @@
           showHud(false);
         } else if (st === 'ended') {
           tvIsPlaying = false;
+          if (isParentWatchMode() && !isLooping) clearParentPlaybackProgress();
           if (isLooping) {
             sendTVCommand({ type: 'seek', time: 0 });
             sendTVCommand({ type: 'resume' });
@@ -4847,6 +5569,98 @@
       if (d) d.textContent = '0:00';
     }
 
+    function saveParentPlaybackProgress(forceNow, explicitCur, explicitDur) {
+      if (!isParentWatchMode() || !currentPlayingItem) return;
+      const cur = (typeof explicitCur === 'number' && isFinite(explicitCur))
+        ? explicitCur
+        : getCurrentPlaybackSeconds();
+      const dur = (typeof explicitDur === 'number' && isFinite(explicitDur))
+        ? explicitDur
+        : (isExternalDisplayConnected ? (tvLastDur || 0) : (isCurrentLocal()
+            ? ((document.getElementById('localVideoEl') && isFinite(document.getElementById('localVideoEl').duration)) ? document.getElementById('localVideoEl').duration : 0)
+            : ((ytPlayer && typeof ytPlayer.getDuration === 'function') ? (ytPlayer.getDuration() || 0) : 0)));
+
+      if (!isFinite(cur) || cur < 2) return;
+      const now = Date.now();
+      if (!forceNow && (now - lastParentProgressSavedAt) < 4500) return;
+      lastParentProgressSavedAt = now;
+
+      state.parentLastPlayback = {
+        videoId: currentPlayingItem.id,
+        type: currentPlayingItem.type,
+        ytId: currentPlayingItem.ytId || '',
+        mediaKey: currentPlayingItem.mediaKey || '',
+        title: currentPlayingItem.title || 'Video',
+        channel: currentPlayingItem.channel || 'Khác',
+        thumb: getVideoThumbUrl(currentPlayingItem),
+        isDiscover: Boolean(currentPlayingItem.isDiscover),
+        itemSnapshot: currentPlayingItem.isDiscover ? {
+          id: currentPlayingItem.id,
+          type: 'video',
+          isDiscover: true,
+          ytId: currentPlayingItem.ytId || '',
+          url: currentPlayingItem.url || '',
+          title: currentPlayingItem.title || 'Video',
+          channel: currentPlayingItem.channel || 'YouTube',
+          thumb: currentPlayingItem.thumb || ''
+        } : null,
+        currentTime: Math.floor(cur),
+        duration: isFinite(dur) && dur > 0 ? Math.floor(dur) : 0,
+        updatedAt: now
+      };
+      saveState();
+    }
+
+    function clearParentPlaybackProgress() {
+      if (state.parentLastPlayback) {
+        state.parentLastPlayback = null;
+        saveState();
+      }
+    }
+
+    function resolveParentResumeTarget() {
+      const saved = state.parentLastPlayback;
+      if (!saved || !saved.videoId || (Number(saved.currentTime) || 0) < 2) return null;
+      const pStore = ensureParentWarehouse();
+      let item = pStore.videos.find(function (v) { return v && v.id === saved.videoId; });
+      if (!item && saved.ytId) {
+        item = pStore.videos.find(function (v) { return v && v.type === 'video' && v.ytId === saved.ytId; });
+      }
+      if (!item && saved.itemSnapshot && saved.itemSnapshot.ytId) {
+        item = saved.itemSnapshot;
+      }
+      if (!item) return null;
+      return { item: item, saved: saved };
+    }
+
+    function maybeShowParentResumeModal() {
+      if (!isParentWatchMode()) return;
+      const target = resolveParentResumeTarget();
+      if (!target) return;
+      const saved = target.saved;
+      document.getElementById('parentResumeThumb').src = getVideoThumbUrl(target.item);
+      document.getElementById('parentResumeTitle').textContent = target.item.title || saved.title || 'Video';
+      document.getElementById('parentResumeChannel').textContent = (target.item.type === 'local' ? '📁 ' : '📺 ') + (target.item.channel || saved.channel || 'Khác');
+      const curFmt = formatMediaTime(saved.currentTime);
+      const durFmt = saved.duration > 0 ? (' / ' + formatMediaTime(saved.duration)) : '';
+      document.getElementById('parentResumeTimeBadge').textContent = '⏱ Đã dừng ở ' + curFmt + durFmt;
+      document.getElementById('parentResumePlayBtn').textContent = '▶ Tiếp tục phát từ ' + curFmt;
+      document.getElementById('parentResumeModal').classList.remove('hidden');
+    }
+
+    function confirmResumeParentVideo() {
+      const target = resolveParentResumeTarget();
+      document.getElementById('parentResumeModal').classList.add('hidden');
+      if (!target) return;
+      localResumeStartSec = Math.max(0, Math.floor(Number(target.saved.currentTime) || 0));
+      localResumeStartPaused = false;
+      openPlayer(target.item, { preserveResume: true });
+    }
+
+    function dismissParentResumeModal() {
+      document.getElementById('parentResumeModal').classList.add('hidden');
+    }
+
     function syncSeekUI(cur, dur) {
       if (isScrubbing) return;
       const s = document.getElementById('seekSlider');
@@ -4860,6 +5674,9 @@
       }
       if (c) c.textContent = formatMediaTime(safeCur);
       if (d) d.textContent = formatMediaTime(safeDur);
+      if (isParentWatchMode() && currentPlayingItem && safeCur >= 2) {
+        saveParentPlaybackProgress(false, safeCur, safeDur);
+      }
     }
 
     function startSeekPolling() {
@@ -5079,6 +5896,7 @@
       });
       vid.addEventListener('ended', function () {
         if (!isCurrentLocal()) return;
+        if (isParentWatchMode() && !isLooping) clearParentPlaybackProgress();
         if (isLooping) {
           vid.currentTime = 0;
           vid.play().catch(function () {});
@@ -5216,6 +6034,7 @@
               showHud(false);
             } else if (st === 0) {
               clearTimeout(autoPlayCheckTimer);
+              if (isParentWatchMode() && !isLooping) clearParentPlaybackProgress();
               if (isLooping) {
                 try { ev.target.seekTo(0, true); ev.target.playVideo(); } catch (e) {}
               } else if (state.autoPlayNext !== false && getFilteredVideos().length > 1) {
@@ -5342,6 +6161,7 @@
       updateAutoPlayNextUI();
 
       document.getElementById('hudVideoTitle').textContent = item.title || 'Đang phát video';
+      updateHudSaveDiscoverBtn();
 
       if (!isParentWatchMode() && !state.timerRunning && state.remainingSec > 0) {
         startKidTimerClock();
@@ -5470,6 +6290,10 @@
     }
 
     function closePlayer() {
+      // v30: Always record Parent playback position BEFORE stopping player/zeroing tvLastCur (even on ✕ close!)
+      if (isParentWatchMode() && currentPlayingItem) {
+        saveParentPlaybackProgress(true);
+      }
       stopSeekPolling();
       clearTimeout(hudHideTimer);
       clearTimeout(autoPlayCheckTimer);
@@ -5495,7 +6319,7 @@
       }
 
       releaseLocalVideo();
-      if (isExternalDisplayConnected && !state.timerLocked && state.remainingSec > 0) {
+      if (isExternalDisplayConnected && (isParentWatchMode() || (!state.timerLocked && state.remainingSec > 0))) {
         sendTVCommand({ type: 'stop' });
       }
       tvIsPlaying = false;
@@ -5572,29 +6396,38 @@
       const curFilter = getActiveChannelFor(watchAudience);
 
       chipsEl.innerHTML = '';
-      if (playlists.length > 0 || channels.length > 1) {
-        const mk = function (label, value, isPl) {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'ps-chip' + (isPl ? ' ps-chip-pl' : '') + (curFilter === value ? ' active' : '');
-          b.textContent = label;
-          b.onclick = function () {
-            setActiveChannelFor(watchAudience, value);
-            renderPlayerSidebar(false);
-            listEl.scrollTop = 0;
-            try { renderKidView(); } catch (e) {}
-          };
-          chipsEl.appendChild(b);
+      const mk = function (label, value, isPl) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ps-chip' + (isPl ? ' ps-chip-pl' : '') + (curFilter === value ? ' active' : '');
+        b.textContent = label;
+        b.onclick = function () {
+          if (value === 'DISCOVER' && !isParentWatchMode() && !kidDiscoverUnlocked) {
+            closePlayer();
+            openPinModal('kidDiscover');
+            return;
+          }
+          if (value !== 'DISCOVER' && !isParentWatchMode() && kidDiscoverUnlocked) {
+            kidDiscoverUnlocked = false;
+          }
+          setActiveChannelFor(watchAudience, value);
+          if (value === 'DISCOVER' && getDiscoverState(watchAudience).items.length === 0) {
+            loadDiscoverFeed(false);
+          }
+          renderPlayerSidebar(false);
+          listEl.scrollTop = 0;
+          try { renderKidView(); } catch (e) {}
         };
-        mk('✨ Tất cả', 'ALL', false);
-        playlists.forEach(function (pl) {
-          mk('📑 ' + (pl.name || 'Playlist'), 'pl:' + pl.listId, true);
-        });
-        channels.forEach(function (ch) { mk(ch, ch, false); });
-        chipsEl.classList.remove('hidden');
-      } else {
-        chipsEl.classList.add('hidden');
-      }
+        chipsEl.appendChild(b);
+      };
+      mk('✨ Tất cả', 'ALL', false);
+      const discLockedSb = !isParentWatchMode() && !kidDiscoverUnlocked;
+      mk((discLockedSb ? '🔒 ' : '') + '🌐 Đề xuất', 'DISCOVER', false);
+      playlists.forEach(function (pl) {
+        mk('📑 ' + (pl.name || 'Playlist'), 'pl:' + pl.listId, true);
+      });
+      channels.forEach(function (ch) { mk(ch, ch, false); });
+      chipsEl.classList.remove('hidden');
 
       const list = getFilteredVideos();
       if (countEl) countEl.textContent = String(list.length);
@@ -5855,6 +6688,7 @@
       const titleMap = {
         unlock: 'Mở khóa hết giờ Bé',
         parentWatch: 'Mở khóa Góc Bố/Mẹ',
+        kidDiscover: 'Mở khóa Đề xuất YouTube',
         parent: 'Nhập mã PIN Bố Mẹ'
       };
       document.getElementById('pinModalTitle').textContent = titleMap[pinMode] || 'Nhập mã PIN Bố Mẹ';
@@ -5894,10 +6728,11 @@
       renderPinDots(false);
     }
 
-    function enterParentWatchMode() {
+    function enterParentWatchMode(skipResumePrompt) {
       // Pause Kid timer clock cleanly (never deduct Kid's minutes while parents watch!)
       pauseKidTimerClockOnly();
       closePlayer();
+      kidDiscoverUnlocked = false;
       watchAudience = 'parent';
       activeChannel = getActiveChannelFor('parent');
       document.getElementById('timeUpOverlay').classList.add('hidden');
@@ -5910,6 +6745,9 @@
       updateTimerUI();
       window.scrollTo(0, 0);
       showToast('🎬 Đã vào Góc Bố/Mẹ (không tính giờ của bé)!', 'success');
+      if (!skipResumePrompt) {
+        maybeShowParentResumeModal();
+      }
     }
 
     function lockBackToKidMode(silent) {
@@ -5935,7 +6773,7 @@
     function openParentWatchFromManage() {
       cleanupFrameScrubber('local');
       cleanupFrameScrubber('edit');
-      enterParentWatchMode();
+      enterParentWatchMode(false);
     }
 
     function switchManageAudience(aud) {
@@ -5969,7 +6807,18 @@
         const mode = pinMode;
         closePinModal();
         if (mode === 'parentWatch') {
-          enterParentWatchMode();
+          enterParentWatchMode(false);
+          return;
+        }
+        if (mode === 'kidDiscover') {
+          kidDiscoverUnlocked = true;
+          setActiveChannelFor('kid', 'DISCOVER');
+          renderKidView();
+          const ds = getDiscoverState('kid');
+          if (!ds.loading && ds.items.length === 0) {
+            loadDiscoverFeed(false);
+          }
+          showToast('🔓 Đã mở khóa thẻ Đề xuất YouTube (sẽ tự khóa lại khi rời thẻ này).', 'success');
           return;
         }
         if (mode === 'unlock') {
@@ -6028,17 +6877,20 @@
       window.scrollTo(0, 0);
     }
 
-    // v29: Smart auto-lock for Parent Watch Mode (Requirement 2c & 4b)
-    // Never lock out Parent Watch Mode when iPad screen is locked while watching on HDMI TV!
+    // v30: Keep exact current state when backgrounding/locking screen in Parent Watch Mode
+    // (both with AND without HDMI!). Always save Parent playback progress safely.
     window.__onAppLifecycle = function (event) {
       if (event === 'background') {
         if (isParentWatchMode()) {
-          const modal = document.getElementById('playerModal');
-          const playingOnTV = isExternalDisplayConnected && (tvIsPlaying || Boolean(currentPlayingItem && modal && !modal.classList.contains('hidden')));
-          if (!playingOnTV) {
-            lockBackToKidMode(true);
-          }
+          saveParentPlaybackProgress(true);
         } else {
+          if (kidDiscoverUnlocked) {
+            kidDiscoverUnlocked = false;
+            if (getActiveChannelFor('kid') === 'DISCOVER') {
+              setActiveChannelFor('kid', 'ALL');
+              renderKidView();
+            }
+          }
           syncKidTimerFromWallClock();
           saveState();
         }
@@ -6489,7 +7341,8 @@
           return;
         }
         const hasTag = Array.isArray(v.playlistIds) && v.playlistIds.indexOf(listId) !== -1;
-        if (hasTag && !remoteSet[v.ytId]) {
+        const isPinned = Array.isArray(v.pinnedPlaylistIds) && v.pinnedPlaylistIds.indexOf(listId) !== -1;
+        if (hasTag && !isPinned && !remoteSet[v.ytId]) {
           removedCount++;
           v.playlistIds = v.playlistIds.filter(function (id) { return id !== listId; });
           if (v.playlistIds.length > 0 || Boolean(v.channelId) || Boolean(v.manualAdded)) {
@@ -7857,7 +8710,7 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '29',
+        version: '30',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
@@ -7865,10 +8718,12 @@
         autoPlayNext: state.autoPlayNext,
         channels: state.channels,
         playlists: getTrackedPlaylists('kid'),
+        discoverHistory: Array.isArray(state.discoverHistory) ? state.discoverHistory : [],
         videos: state.videos.filter(filterFn),
         parent: {
           channels: pStore.channels,
           playlists: getTrackedPlaylists('parent'),
+          discoverHistory: Array.isArray(pStore.discoverHistory) ? pStore.discoverHistory : [],
           videos: pStore.videos.filter(filterFn)
         }
       };
@@ -7882,7 +8737,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v29-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v30-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -7890,7 +8745,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v29-backup.json';
+        a.download = 'kenh-be-xem-v30-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -7933,7 +8788,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v29-full-backup.zip',
+          filename: 'kenh-be-xem-v30-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -8148,6 +9003,22 @@
       generateAppleTouchIcon();
       state = loadState();
 
+      // v30: Reset Kid Timer back to default duration whenever app was force-quit / killed by OS (new processLaunchId)
+      try {
+        const currentLaunchId = window.__KENH_BE_XEM_LAUNCH_ID__ || '';
+        if (currentLaunchId) {
+          const prevLaunchId = window.localStorage.getItem(LAST_LAUNCH_ID_KEY) || '';
+          if (prevLaunchId !== currentLaunchId) {
+            window.localStorage.setItem(LAST_LAUNCH_ID_KEY, currentLaunchId);
+            state.remainingSec = (state.timerLimitMin || DEFAULT_TIMER_MIN) * 60;
+            state.timerRunning = false;
+            state.timerLocked = false;
+            kidTimerDeadlineMs = 0;
+            saveState();
+          }
+        }
+      } catch (e) {}
+
       try {
         const isStandalone = window.navigator.standalone === true ||
           (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
@@ -8168,7 +9039,7 @@
       if (isNativeApp()) {
         document.documentElement.classList.add('is-native-app');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v29 • Ứng dụng iPad/iPhone độc lập • Chặn quảng cáo, Góc Bố/Mẹ & HDMI TV';
+        if (subEl) subEl.textContent = 'Phiên bản v30 • Ứng dụng iPad/iPhone độc lập • Chặn quảng cáo, Đề xuất YouTube & HDMI TV';
       }
       loadFsPreference();
       injectWebAppManifest();
@@ -8200,10 +9071,28 @@
             updateTimerUI();
           }
           setTimeout(maybeShowLaunchFsGate, 250);
-        } else if (!isNativeApp() && isParentWatchMode()) {
-          lockBackToKidMode(true);
+        } else if (isParentWatchMode()) {
+          saveParentPlaybackProgress(true);
         }
       });
+
+      window.addEventListener('pagehide', function () {
+        if (isParentWatchMode()) saveParentPlaybackProgress(true);
+      });
+
+      // v30: Infinite scroll auto-load more when scrolling near bottom of Discover YouTube tab
+      window.addEventListener('scroll', function () {
+        if (!isDiscoverActive()) return;
+        const pv = document.getElementById('parentView');
+        if (pv && !pv.classList.contains('hidden')) return;
+        const ds = getDiscoverState(watchAudience);
+        if (ds.loading || ds.items.length === 0) return;
+        if (!ds.continuation && ds.query) return;
+        const nearBottom = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 420);
+        if (nearBottom) {
+          loadDiscoverFeed(true);
+        }
+      }, { passive: true });
       window.addEventListener('pageshow', function (ev) {
         if (ev && ev.persisted) setTimeout(maybeShowLaunchFsGate, 250);
       });

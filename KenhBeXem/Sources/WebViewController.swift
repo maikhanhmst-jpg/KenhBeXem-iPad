@@ -19,6 +19,7 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
 }
 
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIDocumentPickerDelegate {
+    private static let processLaunchId = UUID().uuidString
     private var webView: WKWebView!
     private var hasLoadedApp = false
 
@@ -46,7 +47,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let nativeFlagsScript = WKUserScript(
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
-            window.__KENH_BE_XEM_APP_VERSION__ = '29';
+            window.__KENH_BE_XEM_APP_VERSION__ = '30';
+            window.__KENH_BE_XEM_LAUNCH_ID__ = '\(Self.processLaunchId)';
             """,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
@@ -180,12 +182,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v29-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v30-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
         case "exportFullZipBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v29-full-backup.zip"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v30-full-backup.zip"
             let backupJson = (body["backupJson"] as? String) ?? "{}"
             let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
             exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)

@@ -267,6 +267,40 @@ final class LocalWebServer {
             return
         }
 
+        // YouTube Discover recommendations (POST /api/yt/discover)
+        if path == "/api/yt/discover" && method == "POST" {
+            let contentLength = Int(headers["content-length"] ?? "0") ?? 0
+            readSmallJSONBody(connection: connection, initialBody: bodyPrefix, expected: contentLength) { [weak self] json in
+                guard let self = self else { connection.cancel(); return }
+                let seeds = (json?["seeds"] as? [String]) ?? []
+                let token = json?["token"] as? String
+                let mode = json?["mode"] as? String
+                let audience = (json?["audience"] as? String) ?? "kid"
+                YouTubeDiscoverService.shared.discover(seeds: seeds, token: token, mode: mode, audience: audience) { result in
+                    self.queue.async {
+                        self.sendJSON(connection: connection, object: result)
+                    }
+                }
+            }
+            return
+        }
+
+        // YouTube Search (POST /api/yt/search)
+        if path == "/api/yt/search" && method == "POST" {
+            let contentLength = Int(headers["content-length"] ?? "0") ?? 0
+            readSmallJSONBody(connection: connection, initialBody: bodyPrefix, expected: contentLength) { [weak self] json in
+                guard let self = self else { connection.cancel(); return }
+                let q = (json?["query"] as? String) ?? ""
+                let token = json?["token"] as? String
+                YouTubeDiscoverService.shared.search(query: q, token: token) { result in
+                    self.queue.async {
+                        self.sendJSON(connection: connection, object: result)
+                    }
+                }
+            }
+            return
+        }
+
         // Streamed upload of offline video straight to disk
         if path == "/api/media/upload" && method == "POST" {
             let contentLength = Int64(headers["content-length"] ?? "0") ?? 0
@@ -324,6 +358,50 @@ final class LocalWebServer {
     private func sendJSON(connection: NWConnection, status: String = "200 OK", object: [String: Any]) {
         let data = (try? JSONSerialization.data(withJSONObject: object)) ?? Data("{\"ok\":false}".utf8)
         sendSimple(connection: connection, status: status, contentType: "application/json; charset=utf-8", body: data)
+    }
+
+    private func readSmallJSONBody(
+        connection: NWConnection,
+        initialBody: Data,
+        expected: Int,
+        completion: @escaping ([String: Any]?) -> Void
+    ) {
+        let maxAllowed = min(max(expected, 0), 65536)
+        if maxAllowed == 0 || initialBody.count >= maxAllowed {
+            let slice = maxAllowed > 0 ? initialBody.prefix(maxAllowed) : initialBody
+            let obj = (try? JSONSerialization.jsonObject(with: slice)) as? [String: Any]
+            completion(obj)
+            return
+        }
+        receiveSmallBodyChunk(connection: connection, buffer: initialBody, expected: maxAllowed, completion: completion)
+    }
+
+    private func receiveSmallBodyChunk(
+        connection: NWConnection,
+        buffer: Data,
+        expected: Int,
+        completion: @escaping ([String: Any]?) -> Void
+    ) {
+        let remaining = expected - buffer.count
+        if remaining <= 0 {
+            let obj = (try? JSONSerialization.jsonObject(with: buffer.prefix(expected))) as? [String: Any]
+            completion(obj)
+            return
+        }
+        connection.receive(minimumIncompleteLength: 1, maximumLength: remaining) { [weak self] data, _, isComplete, error in
+            guard let self = self, error == nil else {
+                completion(nil)
+                return
+            }
+            var acc = buffer
+            if let chunk = data { acc.append(chunk) }
+            if acc.count >= expected || isComplete {
+                let obj = (try? JSONSerialization.jsonObject(with: acc.prefix(expected))) as? [String: Any]
+                completion(obj)
+                return
+            }
+            self.receiveSmallBodyChunk(connection: connection, buffer: acc, expected: expected, completion: completion)
+        }
     }
 
     // MARK: - Streaming Media Upload (POST /api/media/upload)

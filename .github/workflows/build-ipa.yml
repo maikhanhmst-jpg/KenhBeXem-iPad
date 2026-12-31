@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v29.ipa
+          rm -rf Payload KenhBeXem-v30.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v29.ipa Payload
-          ls -lh KenhBeXem-v29.ipa
+          zip -qry KenhBeXem-v30.ipa Payload
+          ls -lh KenhBeXem-v30.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v29-IPA
-          path: KenhBeXem-v29.ipa
+          name: KenhBeXem-v30-IPA
+          path: KenhBeXem-v30.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v29-latest"
+          TAG="v30-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v29.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v30.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v29.ipa \
-              --title "Kênh Bé Xem v29 (iPad TrollStore)" \
-              --notes "Bản v29: Sửa phát tiếp đúng mốc giây khi cắm/rút HDMI (YouTube & offline); thêm Góc Bố/Mẹ khóa bằng PIN (tách kho video & không tính giờ của bé); sao lưu/khôi phục 3 nút (.json nhẹ + .zip đầy đủ gồm cả video offline); đồng hồ thời gian thực & tự chuyển bài chuẩn khi khóa màn hình iPad lúc chiếu TV."
+            gh release create "$TAG" KenhBeXem-v30.ipa \
+              --title "Kênh Bé Xem v30 (iPad/iPhone TrollStore)" \
+              --notes "Bản v30: Thêm thẻ lọc Đề xuất YouTube (có ô tìm kiếm, khóa PIN ở Góc Bé, mở sẵn ở Góc Bố/Mẹ, thêm nhanh vào Playlist đã import hoặc kênh gốc); hộp thoại tiếp tục phát video đang xem dở khi vào lại Góc Bố/Mẹ; tự đặt lại Timer về mặc định khi tắt hẳn app; bỏ tự khóa Góc Bố/Mẹ khi ẩn/khóa màn hình."
           fi
