@@ -301,6 +301,24 @@ final class LocalWebServer {
             return
         }
 
+        // YouTube Batch Video Metadata (POST /api/yt/meta) — viewCount & publishDate
+        if path == "/api/yt/meta" && method == "POST" {
+            let contentLength = Int(headers["content-length"] ?? "0") ?? 0
+            readSmallJSONBody(connection: connection, initialBody: bodyPrefix, expected: contentLength) { [weak self] json in
+                guard let self = self else { connection.cancel(); return }
+                let ids = (json?["ids"] as? [String]) ?? []
+                YouTubeDiscoverService.shared.fetchVideoMetadata(videoIds: ids) { items in
+                    self.queue.async {
+                        self.sendJSON(connection: connection, object: [
+                            "ok": true,
+                            "items": items
+                        ])
+                    }
+                }
+            }
+            return
+        }
+
         // Streamed upload of offline video straight to disk
         if path == "/api/media/upload" && method == "POST" {
             let contentLength = Int64(headers["content-length"] ?? "0") ?? 0

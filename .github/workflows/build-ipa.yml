@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v30.ipa
+          rm -rf Payload KenhBeXem-v31.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v30.ipa Payload
-          ls -lh KenhBeXem-v30.ipa
+          zip -qry KenhBeXem-v31.ipa Payload
+          ls -lh KenhBeXem-v31.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v30-IPA
-          path: KenhBeXem-v30.ipa
+          name: KenhBeXem-v31-IPA
+          path: KenhBeXem-v31.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v30-latest"
+          TAG="v31-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v30.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v31.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v30.ipa \
-              --title "Kênh Bé Xem v30 (iPad/iPhone TrollStore)" \
-              --notes "Bản v30: Thêm thẻ lọc Đề xuất YouTube (có ô tìm kiếm, khóa PIN ở Góc Bé, mở sẵn ở Góc Bố/Mẹ, thêm nhanh vào Playlist đã import hoặc kênh gốc); hộp thoại tiếp tục phát video đang xem dở khi vào lại Góc Bố/Mẹ; tự đặt lại Timer về mặc định khi tắt hẳn app; bỏ tự khóa Góc Bố/Mẹ khi ẩn/khóa màn hình."
+            gh release create "$TAG" KenhBeXem-v31.ipa \
+              --title "Kênh Bé Xem v31 (iPad/iPhone TrollStore)" \
+              --notes "Bản v31: Hiển thị số lượt xem & ngày đăng dạng tương đối dưới thumbnail (màn hình chính + cột cuộn kiểu 2 cạnh player) cho cả Góc Bé & Góc Bố/Mẹ; thanh Watch Progress đỏ trên thumbnail (cả 2 chế độ) & thanh Timer đỏ sát mép trên tràn 2 cạnh trên iPad; bỏ hộp thoại chọn phát tiếp và tự động phát tiếp video đã lưu chỉ cho Góc Bố/Mẹ; bổ sung Báo cáo theo dõi thời gian xem thực tế tách riêng Góc Bé & Góc Bố/Mẹ (Lịch 30 ngày T2–CN + Biểu đồ cột 30 ngày + Biểu đồ chi tiết 24h & từng phiên xem theo giờ/phút/giây)."
           fi

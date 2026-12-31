@@ -223,14 +223,41 @@ final class YouTubeDiscoverService {
         guard !title.isEmpty else { return nil }
 
         var channel = "YouTube"
+        var viewCountText = ""
+        var publishedText = ""
         if let innerMeta = lvm["metadata"] as? [String: Any],
            let cmvm = innerMeta["contentMetadataViewModel"] as? [String: Any],
-           let rows = cmvm["metadataRows"] as? [[String: Any]],
-           let firstRow = rows.first,
-           let parts = firstRow["metadataParts"] as? [[String: Any]],
-           let firstPart = parts.first {
-            let ch = extractText(firstPart["text"])
-            if !ch.isEmpty { channel = ch }
+           let rows = cmvm["metadataRows"] as? [[String: Any]] {
+            if let firstRow = rows.first,
+               let parts = firstRow["metadataParts"] as? [[String: Any]],
+               let firstPart = parts.first {
+                let ch = extractText(firstPart["text"])
+                if !ch.isEmpty { channel = ch }
+            }
+            // Collect remaining metadata parts across rows for view count & relative publish time
+            var extraParts: [String] = []
+            for (rIdx, row) in rows.enumerated() {
+                guard let parts = row["metadataParts"] as? [[String: Any]] else { continue }
+                for (pIdx, part) in parts.enumerated() {
+                    if rIdx == 0 && pIdx == 0 { continue }
+                    let txt = extractText(part["text"])
+                    if !txt.isEmpty { extraParts.append(txt) }
+                }
+            }
+            for txt in extraParts {
+                let low = txt.lowercased()
+                if viewCountText.isEmpty && (low.contains("lượt xem") || low.contains("view") || low.contains("đang xem") || low.contains("watching")) {
+                    viewCountText = txt
+                } else if publishedText.isEmpty && (low.contains("trước") || low.contains("ago") || low.contains("phát trực tiếp") || low.contains("streamed") || low.contains("công chiếu") || low.contains("premiered")) {
+                    publishedText = txt
+                }
+            }
+            if viewCountText.isEmpty && extraParts.count >= 1 {
+                viewCountText = extraParts[0]
+            }
+            if publishedText.isEmpty && extraParts.count >= 2 && extraParts[1] != viewCountText {
+                publishedText = extraParts[1]
+            }
         }
 
         var duration = ""
@@ -258,6 +285,8 @@ final class YouTubeDiscoverService {
             "title": title,
             "channel": channel,
             "duration": duration,
+            "viewCountText": viewCountText,
+            "publishedText": publishedText,
             "url": "https://www.youtube.com/watch?v=\(ytId)",
             "thumb": "https://i.ytimg.com/vi/\(ytId)/hqdefault.jpg"
         ]
@@ -276,14 +305,127 @@ final class YouTubeDiscoverService {
         if channel.isEmpty { channel = "YouTube" }
 
         let duration = extractText(vr["lengthText"])
+        var viewCountText = extractText(vr["shortViewCountText"])
+        if viewCountText.isEmpty { viewCountText = extractText(vr["viewCountText"]) }
+        let publishedText = extractText(vr["publishedTimeText"])
 
         return [
             "ytId": ytId,
             "title": title,
             "channel": channel,
             "duration": duration,
+            "viewCountText": viewCountText,
+            "publishedText": publishedText,
             "url": "https://www.youtube.com/watch?v=\(ytId)",
             "thumb": "https://i.ytimg.com/vi/\(ytId)/hqdefault.jpg"
         ]
+    }
+
+    // MARK: - Batch Video Metadata (View Count + Publish Date) via InnerTube /player
+
+    func fetchVideoMetadata(
+        videoIds: [String],
+        completion: @escaping ([String: [String: Any]]) -> Void
+    ) {
+        var uniqueIds: [String] = []
+        var seen = Set<String>()
+        for raw in videoIds {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if isValidVideoId(trimmed) && !seen.contains(trimmed) {
+                seen.insert(trimmed)
+                uniqueIds.append(trimmed)
+                if uniqueIds.count >= 12 { break }
+            }
+        }
+        if uniqueIds.isEmpty {
+            completion([:])
+            return
+        }
+
+        let syncQueue = DispatchQueue(label: "com.kenhbexem.ytmeta.sync")
+        var results: [String: [String: Any]] = [:]
+        let group = DispatchGroup()
+
+        for vid in uniqueIds {
+            group.enter()
+            fetchSingleVideoMeta(videoId: vid) { info in
+                if let info = info {
+                    syncQueue.async {
+                        results[vid] = info
+                        group.leave()
+                    }
+                } else {
+                    group.leave()
+                }
+            }
+        }
+
+        group.notify(queue: syncQueue) {
+            let snapshot = results
+            completion(snapshot)
+        }
+    }
+
+    private func fetchSingleVideoMeta(
+        videoId: String,
+        completion: @escaping ([String: Any]?) -> Void
+    ) {
+        guard let url = URL(string: "https://www.youtube.com/youtubei/v1/player?prettyPrint=false") else {
+            completion(nil)
+            return
+        }
+        let body: [String: Any] = [
+            "context": clientContext(),
+            "videoId": videoId,
+            "contentCheckOk": true,
+            "racyCheckOk": true
+        ]
+        guard let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
+            completion(nil)
+            return
+        }
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = bodyData
+
+        let task = session.dataTask(with: req) { data, _, error in
+            guard error == nil,
+                  let data = data,
+                  let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                completion(nil)
+                return
+            }
+
+            let videoDetails = root["videoDetails"] as? [String: Any]
+            let microformat = root["microformat"] as? [String: Any]
+            let pmr = microformat?["playerMicroformatRenderer"] as? [String: Any]
+
+            let rawViewsStr = (videoDetails?["viewCount"] as? String)
+                ?? (pmr?["viewCount"] as? String)
+                ?? ""
+            let viewCount = Int64(rawViewsStr) ?? -1
+
+            var publishDate = (pmr?["publishDate"] as? String)
+                ?? (pmr?["uploadDate"] as? String)
+                ?? ""
+            publishDate = publishDate.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            var out: [String: Any] = [:]
+            if viewCount >= 0 { out["viewCount"] = viewCount }
+            if !publishDate.isEmpty { out["publishDate"] = publishDate }
+            if let title = videoDetails?["title"] as? String, !title.isEmpty {
+                out["title"] = title
+            }
+            if let author = videoDetails?["author"] as? String, !author.isEmpty {
+                out["channel"] = author
+            } else if let owner = pmr?["ownerChannelName"] as? String, !owner.isEmpty {
+                out["channel"] = owner
+            }
+
+            completion(out.isEmpty ? nil : out)
+        }
+        task.resume()
     }
 }

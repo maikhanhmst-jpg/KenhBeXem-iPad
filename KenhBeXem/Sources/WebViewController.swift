@@ -44,10 +44,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let contentController = WKUserContentController()
 
         // Inject native app flags into main frame before index.html scripts execute
+        let isPadFlag = (UIDevice.current.userInterfaceIdiom == .pad) ? "true" : "false"
         let nativeFlagsScript = WKUserScript(
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
-            window.__KENH_BE_XEM_APP_VERSION__ = '30';
+            window.__KENH_BE_XEM_IS_IPAD__ = \(isPadFlag);
+            window.__KENH_BE_XEM_APP_VERSION__ = '31';
             window.__KENH_BE_XEM_LAUNCH_ID__ = '\(Self.processLaunchId)';
             """,
             injectionTime: .atDocumentStart,
@@ -182,12 +184,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v30-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v31-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
         case "exportFullZipBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v30-full-backup.zip"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v31-full-backup.zip"
             let backupJson = (body["backupJson"] as? String) ?? "{}"
             let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
             exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)
