@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v34.ipa
+          rm -rf Payload KenhBeXem-v35.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v34.ipa Payload
-          ls -lh KenhBeXem-v34.ipa
+          zip -qry KenhBeXem-v35.ipa Payload
+          ls -lh KenhBeXem-v35.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v34-IPA
-          path: KenhBeXem-v34.ipa
+          name: KenhBeXem-v35-IPA
+          path: KenhBeXem-v35.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v34-latest"
+          TAG="v35-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v34.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v35.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v34.ipa \
-              --title "Kênh Bé Xem v34 (iPad/iPhone TrollStore)" \
-              --notes "Bản v34: Nhập mã PIN mở thẻ Đề xuất ở Kênh Của Bé ngay trên màn hình Player (tạm dừng video, bấm Hủy hoặc nhập xong PIN đều phát tiếp, không quay về màn hình chính); sắp xếp lại thứ tự thẻ lọc cho cả 2 Kênh (Tất cả → Video offline → Playlist → Kênh gốc → Đề xuất YouTube ở cuối bên phải); sửa triệt để lỗi TV HDMI không hiện màn hình Hết giờ khi khóa màn hình iPad bằng bộ đếm DispatchSourceTimer + màn hình Hết giờ UIKit Native & ngắt media trực tiếp ở tầng WebKit."
+            gh release create "$TAG" KenhBeXem-v35.ipa \
+              --title "Kênh Bé Xem v35 (iPad/iPhone TrollStore)" \
+              --notes "Bản v35: Sửa triệt để lỗi văng app khi hết giờ lúc khóa màn hình iPad xuất HDMI ra TV (sửa lỗi WebKit EXC_BAD_ACCESS do truyền completionHandler nil cho closeAllMediaPresentations/setAllMediaPlaybackSuspended bằng closure rỗng {}; bỏ CATransaction.flush() trong nền, dựng sẵn lớp overlay UIKit ở alpha 0; bổ sung UIBackgroundTask ngắn ~2.5s để TV kịp hiển thị màn hình Hết giờ xem rồi! và iPad lưu trạng thái khóa trước khi ngủ). Giữ trọn bộ tính năng v34 (nhập PIN Đề xuất ngay trong Player, sắp xếp thẻ lọc Kiểu 1 cho cả 2 Kênh)."
           fi

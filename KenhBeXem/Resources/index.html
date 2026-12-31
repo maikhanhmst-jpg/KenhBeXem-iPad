@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v34)</title>
+  <title>Kênh Bé Xem (v35)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2727,7 +2727,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v34</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v35</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -2913,7 +2913,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v34 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v35 • Lưu cục bộ trên thiết bị</p>
         </div>
         <div class="parent-header-actions">
           <button id="btnReturnParentHome" type="button" class="btn btn-return-home btn-return-parent" onclick="openParentWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Bố Mẹ</span></button>
@@ -3436,9 +3436,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v34';
+    const STORAGE_KEY = 'kenh_be_xem_state_v35';
     const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v34',
       'kenh_be_xem_state_v33',
       'kenh_be_xem_state_v32',
       'kenh_be_xem_state_v31',
@@ -4861,8 +4862,8 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Kênh Bố Mẹ <span class="v-badge">v34</span>'
-          : 'Kênh Của Bé <span class="v-badge">v34</span>';
+          ? 'Kênh Bố Mẹ <span class="v-badge">v35</span>'
+          : 'Kênh Của Bé <span class="v-badge">v35</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
@@ -10750,7 +10751,7 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '34',
+        version: '35',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
@@ -10779,7 +10780,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v34-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v35-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -10787,7 +10788,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v34-backup.json';
+        a.download = 'kenh-be-xem-v35-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -10830,7 +10831,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v34-full-backup.zip',
+          filename: 'kenh-be-xem-v35-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -11088,7 +11089,7 @@
         document.documentElement.classList.add('is-native-app');
         if (isIpadNative()) document.documentElement.classList.add('is-ipad-native');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v34 • Ứng dụng iPad/iPhone độc lập • HDMI Lock Timer Native, Đề xuất & Báo cáo';
+        if (subEl) subEl.textContent = 'Phiên bản v35 • Ứng dụng iPad/iPhone độc lập • HDMI Lock Timer Native, Đề xuất & Báo cáo';
       }
       loadFsPreference();
       injectWebAppManifest();

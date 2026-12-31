@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// Coordinates real-time playback commands and events between the iPad WebViewController
 /// and the HDMI External Display (TV) ExternalDisplayViewController.
@@ -13,6 +14,8 @@ final class ExternalDisplayManager {
     private var disconnectWorkItem: DispatchWorkItem?
     private var kidTimerDeadlineEpochMs: Double = 0
     private var nativeWatchdogTimer: DispatchSourceTimer?
+    private var timeUpBgTaskId: UIBackgroundTaskIdentifier = .invalid
+    private var timeUpBgEndWorkItem: DispatchWorkItem?
 
     var isConnected: Bool {
         activeTVId != nil && tvController != nil
@@ -25,7 +28,35 @@ final class ExternalDisplayManager {
         nativeWatchdogTimer = nil
     }
 
+    private func endBriefTimeUpBackgroundTask() {
+        timeUpBgEndWorkItem?.cancel()
+        timeUpBgEndWorkItem = nil
+        if timeUpBgTaskId != .invalid {
+            let id = timeUpBgTaskId
+            timeUpBgTaskId = .invalid
+            UIApplication.shared.endBackgroundTask(id)
+        }
+    }
+
+    /// Holds a brief ~2.5s background execution window when Kid timer expires while iPad is locked,
+    /// so iPadOS does not immediately suspend the process after audio stops before HDMI presents the
+    /// Time-Up screen and iPad JS persists `timerLocked = true`.
+    private func beginBriefTimeUpBackgroundTask() {
+        endBriefTimeUpBackgroundTask()
+        let taskId = UIApplication.shared.beginBackgroundTask(withName: "KenhBeXem-HDMITimeUp") { [weak self] in
+            self?.endBriefTimeUpBackgroundTask()
+        }
+        guard taskId != .invalid else { return }
+        timeUpBgTaskId = taskId
+        let work = DispatchWorkItem { [weak self] in
+            self?.endBriefTimeUpBackgroundTask()
+        }
+        timeUpBgEndWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: work)
+    }
+
     private func triggerNativeKidTimerExpired() {
+        beginBriefTimeUpBackgroundTask()
         cancelNativeWatchdogTimer()
         kidTimerDeadlineEpochMs = 0
         tvController?.showNativeTimeUpOverlay()
@@ -108,6 +139,7 @@ final class ExternalDisplayManager {
         let block: () -> Void = {
             guard self.activeTVId == instanceID else { return }
             self.cancelNativeWatchdogTimer()
+            self.endBriefTimeUpBackgroundTask()
             self.activeTVId = nil
             self.tvController = nil
             self.pendingCommands.removeAll()
@@ -202,6 +234,7 @@ final class ExternalDisplayManager {
     func forwardEventToIPad(_ payload: [String: Any]) {
         let block: () -> Void = {
             if let ev = payload["event"] as? String, ev == "timerExpired" {
+                self.beginBriefTimeUpBackgroundTask()
                 self.cancelNativeWatchdogTimer()
                 self.kidTimerDeadlineEpochMs = 0
                 self.tvController?.showNativeTimeUpOverlay()

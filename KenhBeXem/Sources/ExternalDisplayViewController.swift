@@ -23,6 +23,7 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
 
     private var tvWebView: WKWebView?
     private var nativeTimeUpOverlay: UIView?
+    private var isNativeTimeUpVisible = false
     private(set) var isPageReady = false
     private var isTornDown = false
     private var didStartSetup = false
@@ -51,6 +52,7 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
         guard !isTornDown else { return }
         isTornDown = true
         isPageReady = false
+        isNativeTimeUpVisible = false
 
         nativeTimeUpOverlay?.removeFromSuperview()
         nativeTimeUpOverlay = nil
@@ -72,7 +74,11 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
         let overlay = UIView()
         overlay.translatesAutoresizingMaskIntoConstraints = false
         overlay.backgroundColor = UIColor(red: 11.0/255.0, green: 22.0/255.0, blue: 40.0/255.0, alpha: 1.0)
-        overlay.isHidden = true
+        // Keep mounted and pre-laid-out at alpha 0 while unlocked so showing it during
+        // lock-screen HDMI background execution requires only an alpha change (no CATransaction.flush).
+        overlay.isHidden = false
+        overlay.alpha = 0.0
+        overlay.isUserInteractionEnabled = false
 
         let card = UIView()
         card.translatesAutoresizingMaskIntoConstraints = false
@@ -142,28 +148,37 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
             badgeLbl.heightAnchor.constraint(equalToConstant: 48)
         ])
 
+        view.layoutIfNeeded()
         self.nativeTimeUpOverlay = overlay
     }
 
     /// Shows the native UIKit Time-Up screen directly on the HDMI display and suspends
     /// WebKit media playback at the native layer — works immediately even while the iPad screen is locked.
+    /// IMPORTANT: Always pass non-nil `{}` completionHandlers to WKWebView media APIs; WebKit on iOS/iPadOS 15-17
+    /// crashes with EXC_BAD_ACCESS (NULL block dereference) when `completionHandler: nil` is passed.
     func showNativeTimeUpOverlay() {
         let block: () -> Void = { [weak self] in
             guard let self = self, !self.isTornDown else { return }
             self.setupNativeTimeUpOverlayIfNeeded()
             if let overlay = self.nativeTimeUpOverlay {
                 overlay.isHidden = false
+                overlay.alpha = 1.0
                 self.view.bringSubviewToFront(overlay)
-                self.view.layoutIfNeeded()
-                CATransaction.flush()
+                self.view.setNeedsLayout()
+                self.view.setNeedsDisplay()
             }
-            if let wv = self.tvWebView {
-                if #available(iOS 15.0, *) {
-                    wv.setAllMediaPlaybackSuspended(true, completionHandler: nil)
-                    wv.closeAllMediaPresentations(completionHandler: nil)
+            let wasAlreadyVisible = self.isNativeTimeUpVisible
+            self.isNativeTimeUpVisible = true
+            if !wasAlreadyVisible {
+                if let wv = self.tvWebView {
+                    if #available(iOS 15.0, *) {
+                        wv.pauseAllMediaPlayback(completionHandler: {})
+                        wv.setAllMediaPlaybackSuspended(true, completionHandler: {})
+                        wv.closeAllMediaPresentations(completionHandler: {})
+                    }
                 }
+                self.dispatchCommand(["type": "timeUp"])
             }
-            self.dispatchCommand(["type": "timeUp"])
         }
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
@@ -172,12 +187,13 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
     func hideNativeTimeUpOverlay() {
         let block: () -> Void = { [weak self] in
             guard let self = self, !self.isTornDown else { return }
-            self.nativeTimeUpOverlay?.isHidden = true
-            self.view.layoutIfNeeded()
-            CATransaction.flush()
-            if let wv = self.tvWebView {
+            let wasVisible = self.isNativeTimeUpVisible
+            self.isNativeTimeUpVisible = false
+            self.nativeTimeUpOverlay?.alpha = 0.0
+            self.view.setNeedsDisplay()
+            if wasVisible, let wv = self.tvWebView {
                 if #available(iOS 15.0, *) {
-                    wv.setAllMediaPlaybackSuspended(false, completionHandler: nil)
+                    wv.setAllMediaPlaybackSuspended(false, completionHandler: {})
                 }
             }
         }
