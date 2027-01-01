@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v41.ipa
+          rm -rf Payload KenhBeXem-v42.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v41.ipa Payload
-          ls -lh KenhBeXem-v41.ipa
+          zip -qry KenhBeXem-v42.ipa Payload
+          ls -lh KenhBeXem-v42.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v41-IPA
-          path: KenhBeXem-v41.ipa
+          name: KenhBeXem-v42-IPA
+          path: KenhBeXem-v42.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v41-latest"
+          TAG="v42-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v41.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v42.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v41.ipa \
-              --title "Kênh Bé Xem v41 (iPad / iPhone XS Max / iPhone 7 Plus)" \
-              --notes "Bản v41 (tương thích iPad Pro iPadOS 16, iPhone XS Max & iPhone 7 Plus iOS 15.8.8): (1) Sửa triệt để lỗi độ phân giải 360p trên cả 3 thiết bị: bổ sung chế độ phát HLS HD (720p/1080p) cho iPhone iOS 15–16 (tự tách biến thể .m3u8 qua /api/yt/hls và /api/yt/hls.m3u8, cho phép đổi độ phân giải ngay không mất mốc thời gian, có nút bật/tắt trong menu Chất lượng và tự lùi về khung YouTube chuẩn nếu video không hỗ trợ HLS); trên iPad Pro chặn lỗi ép trần Auto về 360p khi mới tải và cô lập MobileHLSStreamExtractor vào nonPersistent data store; (2) Sửa lỗi mất thanh Volume HUD hệ thống & đồng bộ % nút cứng trên cả 3 máy (gỡ MPVolumeView khỏi view hierarchy để luôn hiện thanh Volume HUD chuẩn iOS cho cả nút cứng lẫn nút 🔉−/🔊+, bổ sung đồng bộ 3 lớp SystemVolumeDidChange + MPVolumeSlider + resync khi mở HUD/app); (3) Sửa thanh Timer đỏ sát mép trên cùng 0px trên iPhone 7 Plus ở cả chiều dọc lẫn chiều ngang (vẫn giữ khoảng tránh tai thỏ tự nhiên trên iPhone XS Max dọc)."
+            gh release create "$TAG" KenhBeXem-v42.ipa \
+              --title "Kênh Bé Xem v42 (iPad / iPhone XS Max / iPhone 7 Plus)" \
+              --notes "Bản v42 (tương thích iPad Pro iPadOS 16, iPhone XS Max & iPhone 7 Plus iOS 15.8.8): (1) Bỏ nút và menu chọn độ phân giải + toàn bộ cơ chế can thiệp/khóa độ phân giải và phát HLS HD thay iframe — đưa chất lượng video YouTube về hoàn toàn nguyên bản Biến thiên tự động (Auto / Adaptive Bitrate) do chính trình phát YouTube IFrame điều phối (tự dọn key yt-player-quality cũ nếu còn lưu từ v39–v41); (2) Giữ nguyên toàn bộ cải tiến ổn định của v41: luôn hiện thanh Volume HUD hệ thống & đồng bộ 3 lớp % nút cứng trên cả 3 thiết bị, thanh Timer đỏ sát mép trên cùng 0px trên iPhone 7 Plus (dọc & ngang) và tránh tai thỏ tự nhiên trên iPhone XS Max dọc, phát nền iPad/iPhone mượt (MobileHLSStreamExtractor cô lập nonPersistent), thanh điều khiển 1 hàng gọn trên iPad ngang."
           fi

@@ -356,170 +356,9 @@ enum YouTubeAdBlocker {
         (document.head || document.documentElement).appendChild(st);
       }
 
-      // 6) v39: YouTube Resolution Controller (Auto = prioritize highest available for network + Manual override)
-      var QUALITY_ORDER = ['highres', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
-      var VALID_QUALITIES = {
-        auto: true, highres: true, hd2160: true, hd1440: true,
-        hd1080: true, hd720: true, large: true, medium: true, small: true, tiny: true
-      };
-      var desiredQuality = 'auto';
-      var lastQualityVid = '';
-      var lastAppliedQualityKey = '';
-      var qualityAppliedCount = 0;
-      var lastQualityReportSig = '';
-      var lastQualityTickAt = 0;
-
-      function normalizeQualityPref(q) {
-        var s = String(q || 'auto').toLowerCase().trim();
-        return VALID_QUALITIES[s] ? s : 'auto';
-      }
-
-      function writeYtStorageQuality(q) {
-        if (!q || q === 'auto') return;
-        try {
-          var now = Date.now();
-          var payload = JSON.stringify({
-            data: q,
-            expiration: now + 30 * 24 * 60 * 60 * 1000,
-            creation: now
-          });
-          window.localStorage.setItem('yt-player-quality', payload);
-        } catch (e) {}
-      }
-
-      function getCleanAvailableQualities(player) {
-        try {
-          if (!player || typeof player.getAvailableQualityLevels !== 'function') return [];
-          var raw = player.getAvailableQualityLevels();
-          if (!Array.isArray(raw)) return [];
-          var out = [];
-          for (var i = 0; i < raw.length; i++) {
-            var lv = String(raw[i] || '').toLowerCase();
-            if (lv && out.indexOf(lv) === -1) out.push(lv);
-          }
-          return out;
-        } catch (e) {
-          return [];
-        }
-      }
-
-      function pickHighestAvailableQuality(avail) {
-        if (!Array.isArray(avail) || !avail.length) return '';
-        for (var i = 0; i < QUALITY_ORDER.length; i++) {
-          if (avail.indexOf(QUALITY_ORDER[i]) !== -1) return QUALITY_ORDER[i];
-        }
-        for (var j = 0; j < avail.length; j++) {
-          if (avail[j] !== 'auto') return avail[j];
-        }
-        return '';
-      }
-
-      function pickClosestAvailableQuality(target, avail) {
-        if (!Array.isArray(avail) || !avail.length) return target;
-        if (avail.indexOf(target) !== -1) return target;
-        var idx = QUALITY_ORDER.indexOf(target);
-        if (idx === -1) return pickHighestAvailableQuality(avail) || target;
-        for (var d = idx + 1; d < QUALITY_ORDER.length; d++) {
-          if (avail.indexOf(QUALITY_ORDER[d]) !== -1) return QUALITY_ORDER[d];
-        }
-        for (var u = idx - 1; u >= 0; u--) {
-          if (avail.indexOf(QUALITY_ORDER[u]) !== -1) return QUALITY_ORDER[u];
-        }
-        return pickHighestAvailableQuality(avail) || target;
-      }
-
-      function reportQualityInfo(force) {
-        try {
-          if (!window.parent || window.parent === window) return;
-          var player = document.querySelector('.html5-video-player');
-          var video = document.querySelector('video.html5-main-video') || document.querySelector('video');
-          var avail = getCleanAvailableQualities(player);
-          var cur = '';
-          try {
-            if (player && typeof player.getPlaybackQuality === 'function') {
-              cur = String(player.getPlaybackQuality() || '').toLowerCase();
-            }
-          } catch (e) {}
-          var actualHeight = (video && isFinite(video.videoHeight) && video.videoHeight > 0) ? Math.round(video.videoHeight) : 0;
-          var vid = detectCurrentVideoId();
-          var sig = vid + '|' + desiredQuality + '|' + cur + '|' + actualHeight + '|' + avail.join(',');
-          if (!force && sig === lastQualityReportSig) return;
-          lastQualityReportSig = sig;
-          window.parent.postMessage({
-            __kbxEvt: 'ytQualityInfo',
-            videoId: vid,
-            desired: desiredQuality,
-            current: cur,
-            actualHeight: actualHeight,
-            available: avail
-          }, '*');
-        } catch (e) {}
-      }
-
-      var HD_QUALITIES = { highres: true, hd2160: true, hd1440: true, hd1080: true, hd720: true };
-
-      function applyDesiredQuality(force) {
-        try {
-          var player = document.querySelector('.html5-video-player');
-          if (!player) return;
-          var vid = detectCurrentVideoId();
-          if (vid && vid !== lastQualityVid) {
-            lastQualityVid = vid;
-            qualityAppliedCount = 0;
-            lastAppliedQualityKey = '';
-          }
-          var avail = getCleanAvailableQualities(player);
-          var key = (vid || '_') + '|' + desiredQuality + '|' + avail.join(',');
-          if (!force && key === lastAppliedQualityKey && qualityAppliedCount >= 3) {
-            return;
-          }
-          var hasConcreteLevels = avail.some(function (lv) { return lv !== 'auto'; });
-
-          if (desiredQuality === 'auto') {
-            // v41 FIX: Never cap Auto ceiling down to 360p ('medium')/480p ('large') during initial load!
-            // Always keep the upper bound at HD (>= hd720) or 'hd2160' so YouTube upgrades to 720p/1080p/4K as soon as ready.
-            var highest = pickHighestAvailableQuality(avail);
-            var ceiling = (highest && HD_QUALITIES[highest]) ? highest : 'hd2160';
-            writeYtStorageQuality(ceiling);
-            if (typeof player.setPlaybackQualityRange === 'function') {
-              try { player.setPlaybackQualityRange('small', ceiling); } catch (e) {}
-            }
-            if (typeof player.setPlaybackQuality === 'function' && highest && HD_QUALITIES[highest]) {
-              try { player.setPlaybackQuality(highest); } catch (e) {}
-            }
-          } else {
-            var target = hasConcreteLevels ? pickClosestAvailableQuality(desiredQuality, avail) : desiredQuality;
-            writeYtStorageQuality(target);
-            if (typeof player.setPlaybackQualityRange === 'function') {
-              try { player.setPlaybackQualityRange(target, target); } catch (e) {}
-            }
-            if (typeof player.setPlaybackQuality === 'function') {
-              try { player.setPlaybackQuality(target); } catch (e) {}
-            }
-          }
-
-          lastAppliedQualityKey = key;
-          qualityAppliedCount += 1;
-          reportQualityInfo(Boolean(force));
-        } catch (e) {}
-      }
-
-      try {
-        window.addEventListener('message', function (ev) {
-          var d = ev && ev.data;
-          if (!d || typeof d !== 'object') return;
-          if (d.__kbxCmd === 'setYtQuality') {
-            desiredQuality = normalizeQualityPref(d.quality);
-            qualityAppliedCount = 0;
-            lastAppliedQualityKey = '';
-            applyDesiredQuality(true);
-            setTimeout(function () { applyDesiredQuality(false); reportQualityInfo(true); }, 650);
-            setTimeout(function () { applyDesiredQuality(false); reportQualityInfo(true); }, 1800);
-          } else if (d.__kbxCmd === 'queryYtQuality') {
-            reportQualityInfo(true);
-          }
-        });
-      } catch (e) {}
+      // 6) v42: Clear any leftover yt-player-quality localStorage override from v39-v41 so YouTube IFrame
+      //    natively manages Adaptive Bitrate (Auto) with zero manual or scripted quality capping.
+      try { window.localStorage.removeItem('yt-player-quality'); } catch (e) {}
 
       // 7) Fallback watchdog: if an inline ad still starts, mute + fast-forward + click skip;
       //    when normal video is active, passively capture video.currentSrc (direct HLS/MP4 on iPhone iOS 15-16).
@@ -543,17 +382,13 @@ enum YouTubeAdBlocker {
           }
           if (!video.__kbxSrcBound) {
             video.__kbxSrcBound = true;
-            ['loadedmetadata', 'loadeddata', 'play', 'playing', 'resize'].forEach(function (evName) {
+            ['loadedmetadata', 'loadeddata', 'play', 'playing'].forEach(function (evName) {
               video.addEventListener(evName, function () {
                 if (!inAd) {
                   var s = video.currentSrc || video.src || '';
                   if (s && s.indexOf('https://') === 0) {
                     reportStreamCandidate(s, s.indexOf('.m3u8') !== -1 ? 'hls' : 'video_src', detectCurrentVideoId(), true);
                   }
-                  if (evName === 'playing' || evName === 'loadeddata') {
-                    applyDesiredQuality(false);
-                  }
-                  reportQualityInfo(false);
                 }
               }, { passive: true });
             });
@@ -599,12 +434,6 @@ enum YouTubeAdBlocker {
           }
           if (video) {
             captureLiveVideoElementSrc(video);
-          }
-          var now = Date.now();
-          if (now - lastQualityTickAt >= 1200) {
-            lastQualityTickAt = now;
-            applyDesiredQuality(false);
-            reportQualityInfo(false);
           }
         }
       }
