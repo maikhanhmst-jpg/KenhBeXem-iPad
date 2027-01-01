@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v36)</title>
+  <title>Kênh Bé Xem (v37)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2687,6 +2687,304 @@
       font-size: 10.5px;
       font-weight: 900;
     }
+    /* v37: Mini Player trong app (0 reload, hỗ trợ iPhone 7 Plus, iPhone XS Max & iPad Pro 11") */
+    .hud-minimize-btn {
+      font-size: 22px;
+      line-height: 1;
+      padding-bottom: 2px;
+    }
+
+    #miniPlayerProgressTrack,
+    #miniPlayerInfo,
+    #miniPlayerControls,
+    #miniStageTapTarget,
+    #miniHdmiBadge {
+      display: none;
+    }
+
+    #playerModal.minimized {
+      position: fixed !important;
+      top: auto !important;
+      left: max(8px, env(safe-area-inset-left, 0px)) !important;
+      right: max(8px, env(safe-area-inset-right, 0px)) !important;
+      bottom: max(8px, env(safe-area-inset-bottom, 0px)) !important;
+      width: auto !important;
+      height: 68px !important;
+      border-radius: 16px !important;
+      background: rgba(15, 36, 56, 0.96) !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.18) !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42) !important;
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      z-index: 9999 !important;
+      overflow: hidden !important;
+      touch-action: manipulation !important;
+    }
+
+    @media (min-width: 768px) {
+      #playerModal.minimized {
+        left: auto !important;
+        right: max(18px, env(safe-area-inset-right, 0px)) !important;
+        bottom: max(18px, env(safe-area-inset-bottom, 0px)) !important;
+        width: 410px !important;
+        height: 82px !important;
+        border-radius: 18px !important;
+      }
+    }
+
+    #playerModal.minimized #hudTimerSafeHeader,
+    #playerModal.minimized #playerSidebar,
+    #playerModal.minimized #playerTopHud,
+    #playerModal.minimized #playerBottomHud,
+    #playerModal.minimized #hudTimerPillWrap,
+    #playerModal.minimized #pausedOverlay,
+    #playerModal.minimized #playerTouchShield,
+    #playerModal.minimized #playerErrorOverlay,
+    #playerModal.minimized #unmutePromptBtn {
+      display: none !important;
+    }
+
+    #playerModal.minimized #miniPlayerProgressTrack {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2.5px;
+      background: rgba(255, 255, 255, 0.16);
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    #miniPlayerProgressFill {
+      width: 0%;
+      height: 100%;
+      background: #FF0033;
+      transition: width 0.25s linear;
+    }
+
+    #playerModal.minimized #playerBody {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      width: 100% !important;
+      height: 100% !important;
+      padding: 4px 8px 4px 5px !important;
+      gap: 10px !important;
+      background: transparent !important;
+      overflow: hidden !important;
+    }
+
+    #playerModal.minimized #playerVideoStage {
+      position: relative !important;
+      flex: 0 0 106px !important;
+      width: 106px !important;
+      height: 60px !important;
+      border-radius: 11px !important;
+      overflow: hidden !important;
+      background: #000000 !important;
+    }
+
+    @media (min-width: 768px) {
+      #playerModal.minimized #playerVideoStage {
+        flex: 0 0 128px !important;
+        width: 128px !important;
+        height: 72px !important;
+        border-radius: 12px !important;
+      }
+    }
+
+    #playerModal.minimized #ytStageFit {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    #playerModal.minimized #miniStageTapTarget {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      cursor: pointer;
+      background: transparent;
+    }
+
+    html.hdmi-connected #playerModal.minimized #miniHdmiBadge {
+      display: flex;
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 900;
+      color: #D1FAE5;
+      background: linear-gradient(135deg, #12364D 0%, #0A1D2E 100%);
+      letter-spacing: 0.01em;
+    }
+
+    #playerModal.minimized #miniPlayerInfo {
+      display: flex;
+      flex: 1 1 auto;
+      min-width: 0;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      padding: 4px 0;
+    }
+
+    #miniPlayerTitle {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+
+    #miniPlayerChannel {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.72);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+
+    #playerModal.minimized #miniPlayerControls {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-ctrl-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.20);
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 900;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .mini-ctrl-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .mini-close-btn {
+      width: 36px;
+      height: 36px;
+      font-size: 15px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Đẩy khoảng đệm trang chủ & nút cuộn nhanh lên trên Mini Player */
+    html.has-mini-player #kidView {
+      padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    html.has-mini-player .quick-scroll-fab {
+      bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 78px) !important;
+    }
+
+    @media (min-width: 768px) {
+      html.has-mini-player .quick-scroll-fab {
+        bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 96px) !important;
+      }
+    }
+
+    /* v37: Công tắc Phát tiếng nền (Kênh Bố Mẹ / Kênh Của Bé) trong Cài đặt */
+    .bg-audio-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--soft);
+      border: 1.5px solid var(--border);
+      margin-bottom: 10px;
+    }
+
+    .bg-audio-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .bg-audio-label {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .bg-audio-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text);
+      margin: 0 0 2px 0;
+    }
+
+    .bg-audio-desc {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    .kbx-switch {
+      position: relative;
+      display: inline-block;
+      width: 52px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    .kbx-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .kbx-slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: #CBD5E1;
+      border-radius: 999px;
+      transition: background 0.2s ease;
+    }
+
+    .kbx-slider::before {
+      content: "";
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      left: 3px;
+      top: 3px;
+      background: #FFFFFF;
+      border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      transition: transform 0.2s ease;
+    }
+
+    .kbx-switch input:checked + .kbx-slider {
+      background: #0F9D6E;
+    }
+
+    .kbx-switch input:checked + .kbx-slider::before {
+      transform: translateX(22px);
+    }
+
     /* v34: Thẻ lọc Video offline (Kiểu 1 — đứng đầu sau Tất cả, trước Playlist) */
     .channel-chip.chip-local {
       background: linear-gradient(135deg, #ecfdf5 0%, #ccfbf1 100%);
@@ -2727,7 +3025,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v36</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v37</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -2790,6 +3088,8 @@
 
   <!-- ==================== FULLSCREEN PLAYER MODAL ==================== -->
   <div id="playerModal" class="hidden" role="dialog" aria-modal="true" aria-label="Trình phát video">
+    <!-- v37: Thanh tiến độ mảnh trên mép Mini Player -->
+    <div id="miniPlayerProgressTrack" aria-hidden="true"><div id="miniPlayerProgressFill"></div></div>
     <!-- Dải thanh Timer đỏ #FF0033 cố định ở hàng trên cùng, luôn nằm trong khung dọc -->
     <div id="hudTimerSafeHeader" aria-hidden="true">
       <div id="hudTimerProgressTrack">
@@ -2809,6 +3109,10 @@
       <div id="localVideoContainer" class="hidden">
         <video id="localVideoEl" playsinline webkit-playsinline preload="metadata"></video>
       </div>
+
+      <!-- v37: Nhãn TV & lớp chạm mở rộng khi ở chế độ Mini Player -->
+      <div id="miniHdmiBadge" aria-hidden="true">📺 TV</div>
+      <div id="miniStageTapTarget" onclick="expandMiniPlayer()" aria-label="Mở rộng trình phát"></div>
 
       <!-- Chặn chạm logo/link YouTube và bật/ẩn thanh điều khiển khi chạm nhẹ -->
       <div id="playerTouchShield"></div>
@@ -2839,9 +3143,10 @@
         <div id="hudTimerPill">⏰ 30:00</div>
       </div>
 
-      <!-- Thanh trên: nút đóng + tên video + nút lưu nhanh video đề xuất -->
+      <!-- Thanh trên (v37 Kiểu 1): nút thu nhỏ Mini Player + nút đóng hẳn + tên video -->
       <div id="playerTopHud">
-        <button type="button" class="hud-close-btn" onclick="closePlayer()" aria-label="Đóng trình phát">✕</button>
+        <button id="hudMinimizeBtn" type="button" class="hud-close-btn hud-minimize-btn" onclick="minimizePlayer()" aria-label="Thu nhỏ thành Mini Player" title="Thu nhỏ">⌄</button>
+        <button type="button" class="hud-close-btn" onclick="closePlayer()" aria-label="Đóng trình phát" title="Đóng">✕</button>
         <div id="hudVideoTitle">Đang phát video</div>
         <button id="hudSaveDiscoverBtn" type="button" class="hud-save-discover-btn hidden" onclick="openDiscoverAddFromPlayer()">➕ Lưu</button>
         <button id="psToggleBtn" type="button" class="hud-close-btn ps-toggle-btn" onclick="togglePlayerSidebar()" aria-label="Ẩn hoặc hiện danh sách video" title="Danh sách video">☰</button>
@@ -2883,6 +3188,18 @@
       </div>
     </div>
 
+    <!-- v37: Thông tin & nút điều khiển nhanh khi thu nhỏ thành Mini Player -->
+    <div id="miniPlayerInfo" onclick="expandMiniPlayer()" role="button" tabindex="0" aria-label="Mở lại toàn màn hình">
+      <div id="miniPlayerTitle">Đang phát video</div>
+      <div id="miniPlayerChannel">Kênh Bé Xem</div>
+    </div>
+    <div id="miniPlayerControls">
+      <button id="miniPlayPauseBtn" type="button" class="mini-ctrl-btn" onclick="event.stopPropagation(); togglePlayPause();" aria-label="Phát hoặc tạm dừng">
+        <svg id="miniPlayPauseIcon" width="22" height="22" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+      </button>
+      <button id="miniCloseBtn" type="button" class="mini-ctrl-btn mini-close-btn" onclick="event.stopPropagation(); closePlayer();" aria-label="Đóng trình phát">✕</button>
+    </div>
+
     <!-- v26: Cột danh sách video để bé lướt chọn video khác ngay trong trình phát -->
     <aside id="playerSidebar" aria-label="Danh sách video">
       <div class="ps-head">
@@ -2913,7 +3230,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v36 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v37 • Lưu cục bộ trên thiết bị</p>
         </div>
         <div class="parent-header-actions">
           <button id="btnReturnParentHome" type="button" class="btn btn-return-home btn-return-parent" onclick="openParentWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Bố Mẹ</span></button>
@@ -3182,6 +3499,34 @@
             <button type="button" class="btn btn-soft" onclick="resetTimerDefault()">↻ Đặt lại 30p</button>
           </div>
         </div>
+
+        <!-- v37 (Kiểu A + Kiểu 1): Phát tiếng khi khóa màn hình / ẩn app ra ngoài (không cắm HDMI) -->
+        <div class="panel-card">
+          <h3 class="panel-title">🔊 Phát tiếng khi khóa màn hình / ẩn app</h3>
+          <p style="margin:0 0 12px 0; font-size:13px; color:var(--muted); font-weight:700; line-height:1.45;">
+            Khi bật, tiếng video (YouTube &amp; Offline) vẫn tiếp tục phát kể cả khi khóa màn hình hoặc mở ứng dụng khác (nhắn tin, đọc báo), kèm điều khiển ngay trên Màn hình khóa.
+          </p>
+          <div class="bg-audio-row">
+            <div class="bg-audio-label">
+              <p class="bg-audio-title">🎬 Kênh Bố Mẹ</p>
+              <p class="bg-audio-desc">Mặc định bật — nghe nhạc, podcast hoặc tin tức khi tắt màn hình.</p>
+            </div>
+            <label class="kbx-switch" aria-label="Bật phát tiếng nền cho Kênh Bố Mẹ">
+              <input id="bgAudioParentToggle" type="checkbox" checked onchange="toggleBgAudioPref('parent', this.checked)" />
+              <span class="kbx-slider"></span>
+            </label>
+          </div>
+          <div class="bg-audio-row">
+            <div class="bg-audio-label">
+              <p class="bg-audio-title">👶 Kênh Của Bé</p>
+              <p class="bg-audio-desc">Mặc định tắt — khi bật, đồng hồ hẹn giờ vẫn đếm và tự tắt tiếng + khóa app đúng lúc hết giờ.</p>
+            </div>
+            <label class="kbx-switch" aria-label="Bật phát tiếng nền cho Kênh Của Bé">
+              <input id="bgAudioKidToggle" type="checkbox" onchange="toggleBgAudioPref('kid', this.checked)" />
+              <span class="kbx-slider"></span>
+            </label>
+          </div>
+        </div>
       </div>
 
       <!-- TAB 3: WATCH TRACKING REPORT (v31) -->
@@ -3436,9 +3781,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v36';
+    const STORAGE_KEY = 'kenh_be_xem_state_v37';
     const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v36',
       'kenh_be_xem_state_v35',
       'kenh_be_xem_state_v34',
       'kenh_be_xem_state_v33',
@@ -3485,6 +3831,8 @@
       return {
         pin: DEFAULT_PIN,
         autoPlayNext: true,
+        bgAudioParent: true,
+        bgAudioKid: false,
         timerLimitMin: DEFAULT_TIMER_MIN,
         remainingSec: DEFAULT_TIMER_MIN * 60,
         timerRunning: false,
@@ -3539,8 +3887,8 @@
     // v30: YouTube Discover + Search state (PIN-locked in Kid Mode, unlocked in Parent Watch Mode)
     let kidDiscoverUnlocked = false;
     const discoverState = {
-      kid: { items: [], query: '', mode: 'next', continuation: '', loading: false, error: '', seedIdx: 0 },
-      parent: { items: [], query: '', mode: 'next', continuation: '', loading: false, error: '', seedIdx: 0 }
+      kid: { items: [], query: '', mode: 'next', continuation: '', loading: false, loadingRefresh: false, loadingMore: false, error: '', seedIdx: 0, lastAutoLoadAt: 0, consecutiveEmptyAppends: 0 },
+      parent: { items: [], query: '', mode: 'next', continuation: '', loading: false, loadingRefresh: false, loadingMore: false, error: '', seedIdx: 0, lastAutoLoadAt: 0, consecutiveEmptyAppends: 0 }
     };
     let discoverAddTargetItem = null;
     let discoverAddAudience = 'kid';
@@ -3562,6 +3910,10 @@
     let quickScrollIdleTimer = null;
     // v34: Keep Player open & paused when unlocking Kid Discover PIN from inside Player
     let pinInPlayerContext = null; // { active: true, wasPlaying: boolean }
+    // v37: Mini Player + Background Audio runtime state
+    let isPlayerMinimized = false;
+    let bgAudioKeptPlayingInBg = false;
+    let lastNowPlayingSyncAt = 0;
 
     // YouTube IFrame API state
     let ytApiInjected = false;
@@ -4083,6 +4435,8 @@
         return {
           pin: pin,
           autoPlayNext: typeof parsed.autoPlayNext === 'boolean' ? parsed.autoPlayNext : true,
+          bgAudioParent: typeof parsed.bgAudioParent === 'boolean' ? parsed.bgAudioParent : true,
+          bgAudioKid: typeof parsed.bgAudioKid === 'boolean' ? parsed.bgAudioKid : false,
           timerLimitMin: timerLimitMin,
           remainingSec: remainingSec,
           timerRunning: timerRunning,
@@ -4863,8 +5217,8 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Kênh Bố Mẹ <span class="v-badge">v36</span>'
-          : 'Kênh Của Bé <span class="v-badge">v36</span>';
+          ? 'Kênh Bố Mẹ <span class="v-badge">v37</span>'
+          : 'Kênh Của Bé <span class="v-badge">v37</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
@@ -4947,9 +5301,7 @@
       tabsEl.appendChild(discBtn);
 
       const activeTabEl = tabsEl.querySelector('.channel-chip.active');
-      if (activeTabEl && typeof activeTabEl.scrollIntoView === 'function') {
-        try { activeTabEl.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
-      }
+      scrollChipIntoViewHorizontally(tabsEl, activeTabEl);
 
       const isDisc = chFilter === 'DISCOVER';
       const discBar = document.getElementById('discoverBar');
@@ -4965,8 +5317,8 @@
         discMoreWrap.classList.toggle('hidden', !showMore);
         const moreBtn = document.getElementById('discoverMoreBtn');
         if (moreBtn) {
-          moreBtn.disabled = Boolean(ds.loading);
-          moreBtn.textContent = ds.loading ? '⏳ Đang tải thêm...' : '⬇ Tải thêm video YouTube';
+          moreBtn.disabled = Boolean(ds.loadingMore || ds.loadingRefresh);
+          moreBtn.textContent = (ds.loadingMore || ds.loadingRefresh) ? '⏳ Đang tải thêm...' : '⬇ Tải thêm video YouTube';
         }
       }
 
@@ -4986,69 +5338,211 @@
       emptyEl.classList.add('hidden');
 
       list.forEach(function (item) {
-        const card = document.createElement('div');
-        card.className = 'video-card';
-        card.setAttribute('role', 'button');
-        card.setAttribute('tabindex', '0');
-        card.onclick = function () { openPlayer(item); };
-
-        let badgeHtml = '';
-        if (item.type === 'playlist') badgeHtml = '<span class="thumb-badge">📑 Playlist</span>';
-        else if (item.type === 'local') badgeHtml = '<span class="thumb-badge local">📁 Trên máy</span>';
-        const durBadge = (isDisc && item.duration)
-          ? '<span class="discover-dur-badge">' + escapeHtml(item.duration) + '</span>'
-          : '';
-
-        const thumbUrl = getVideoThumbUrl(item);
-        const safeYtId = item.type === 'video' ? escapeHtml(item.ytId) : '';
-        const safeLabel = escapeHtml(item.type === 'local' ? 'Video trên máy' : (item.type === 'playlist' ? 'Playlist' : 'Video'));
-
-        const statsText = buildVideoStatsText(item);
-        const progressPct = getItemWatchProgressPct(item, watchAudience);
-        const progressBarHtml = progressPct > 0
-          ? '<div class="thumb-progress-track"><div class="thumb-progress-fill" style="width:' + progressPct + '%"></div></div>'
-          : '';
-
-        let footerHtml =
-          '<div class="card-meta-row">' +
-            '<span class="card-channel-name">' + (item.type === 'local' ? '📁 ' : '📺 ') + escapeHtml(item.channel || 'Khác') + '</span>' +
-            (statsText ? ('<span class="card-meta-stats">· ' + escapeHtml(statsText) + '</span>') : '') +
-          '</div>';
-        if (isDisc) {
-          const alreadySaved = isYtVideoInStore(item.ytId, watchAudience);
-          footerHtml =
-            '<div class="card-footer-row">' +
-              '<p class="card-channel" style="margin:0; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📺 ' + escapeHtml(item.channel || 'YouTube') + '</p>' +
-              '<button type="button" class="discover-card-add-btn' + (alreadySaved ? ' saved' : '') + '">' + (alreadySaved ? '✓ Đã thêm' : '➕ Thêm') + '</button>' +
-            '</div>' +
-            (statsText ? ('<p class="card-discover-stats">' + escapeHtml(statsText) + '</p>') : '');
-        }
-
-        card.innerHTML =
-          '<div class="thumb-wrap">' +
-            '<img src="' + escapeHtml(thumbUrl) + '" alt="' + escapeHtml(item.title) + '" loading="lazy" onerror="handleThumbError(this, \'' + safeYtId + '\', \'' + safeLabel + '\')" />' +
-            badgeHtml +
-            durBadge +
-            progressBarHtml +
-            '<div class="thumb-play-pill">▶</div>' +
-          '</div>' +
-          '<div class="card-body">' +
-            '<h3 class="card-title">' + escapeHtml(item.title || 'Video') + '</h3>' +
-            footerHtml +
-          '</div>';
-
-        if (isDisc) {
-          const addBtn = card.querySelector('.discover-card-add-btn');
-          if (addBtn) {
-            addBtn.onclick = function (ev) {
-              ev.stopPropagation();
-              openDiscoverAddModal(item);
-            };
-          }
-        }
-        gridEl.appendChild(card);
+        gridEl.appendChild(buildHomeVideoCard(item, isDisc));
       });
       requestAnimationFrame(updateQuickScrollFab);
+    }
+
+    // v37: Pure horizontal chip scroll (never touches window.scrollY -> fixes Home infinite scroll jumping to top!)
+    function scrollChipIntoViewHorizontally(containerEl, chipEl) {
+      if (!containerEl || !chipEl) return;
+      try {
+        const cRect = containerEl.getBoundingClientRect();
+        const eRect = chipEl.getBoundingClientRect();
+        if (cRect.width <= 0) return;
+        if (eRect.left < cRect.left) {
+          containerEl.scrollLeft -= (cRect.left - eRect.left) + 12;
+        } else if (eRect.right > cRect.right) {
+          containerEl.scrollLeft += (eRect.right - cRect.right) + 12;
+        }
+      } catch (e) {}
+    }
+
+    function buildHomeVideoCard(item, isDisc) {
+      const card = document.createElement('div');
+      card.className = 'video-card';
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.onclick = function () { openPlayer(item); };
+
+      let badgeHtml = '';
+      if (item.type === 'playlist') badgeHtml = '<span class="thumb-badge">📑 Playlist</span>';
+      else if (item.type === 'local') badgeHtml = '<span class="thumb-badge local">📁 Trên máy</span>';
+      const durBadge = (isDisc && item.duration)
+        ? '<span class="discover-dur-badge">' + escapeHtml(item.duration) + '</span>'
+        : '';
+
+      const thumbUrl = getVideoThumbUrl(item);
+      const safeYtId = item.type === 'video' ? escapeHtml(item.ytId) : '';
+      const safeLabel = escapeHtml(item.type === 'local' ? 'Video trên máy' : (item.type === 'playlist' ? 'Playlist' : 'Video'));
+
+      const statsText = buildVideoStatsText(item);
+      const progressPct = getItemWatchProgressPct(item, watchAudience);
+      const progressBarHtml = progressPct > 0
+        ? '<div class="thumb-progress-track"><div class="thumb-progress-fill" style="width:' + progressPct + '%"></div></div>'
+        : '';
+
+      let footerHtml =
+        '<div class="card-meta-row">' +
+          '<span class="card-channel-name">' + (item.type === 'local' ? '📁 ' : '📺 ') + escapeHtml(item.channel || 'Khác') + '</span>' +
+          (statsText ? ('<span class="card-meta-stats">· ' + escapeHtml(statsText) + '</span>') : '') +
+        '</div>';
+      if (isDisc) {
+        const alreadySaved = isYtVideoInStore(item.ytId, watchAudience);
+        footerHtml =
+          '<div class="card-footer-row">' +
+            '<p class="card-channel" style="margin:0; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📺 ' + escapeHtml(item.channel || 'YouTube') + '</p>' +
+            '<button type="button" class="discover-card-add-btn' + (alreadySaved ? ' saved' : '') + '">' + (alreadySaved ? '✓ Đã thêm' : '➕ Thêm') + '</button>' +
+          '</div>' +
+          (statsText ? ('<p class="card-discover-stats">' + escapeHtml(statsText) + '</p>') : '');
+      }
+
+      card.innerHTML =
+        '<div class="thumb-wrap">' +
+          '<img src="' + escapeHtml(thumbUrl) + '" alt="' + escapeHtml(item.title) + '" loading="lazy" onerror="handleThumbError(this, \'' + safeYtId + '\', \'' + safeLabel + '\')" />' +
+          badgeHtml +
+          durBadge +
+          progressBarHtml +
+          '<div class="thumb-play-pill">▶</div>' +
+        '</div>' +
+        '<div class="card-body">' +
+          '<h3 class="card-title">' + escapeHtml(item.title || 'Video') + '</h3>' +
+          footerHtml +
+        '</div>';
+
+      if (isDisc) {
+        const addBtn = card.querySelector('.discover-card-add-btn');
+        if (addBtn) {
+          addBtn.onclick = function (ev) {
+            ev.stopPropagation();
+            openDiscoverAddModal(item);
+          };
+        }
+      }
+      return card;
+    }
+
+    function updateDiscoverLoadingMoreUI(aud) {
+      if (watchAudience !== aud) return;
+      const ds = getDiscoverState(aud);
+      const isLoadingMore = Boolean(ds.loadingMore);
+      if (isDiscoverActive()) {
+        const discMoreWrap = document.getElementById('discoverMoreWrap');
+        if (discMoreWrap) {
+          const showMore = ds.items.length > 0 && (Boolean(ds.continuation) || !ds.query);
+          discMoreWrap.classList.toggle('hidden', !showMore);
+        }
+        const moreBtn = document.getElementById('discoverMoreBtn');
+        if (moreBtn) {
+          moreBtn.disabled = isLoadingMore;
+          moreBtn.textContent = isLoadingMore ? '⏳ Đang tải thêm...' : '⬇ Tải thêm video YouTube';
+        }
+        const st = document.getElementById('discoverStatusText');
+        if (st && !isLoadingMore) {
+          if (ds.error) st.textContent = '⚠️ ' + ds.error;
+          else if (ds.query) st.textContent = 'Kết quả tìm kiếm "' + ds.query + '" (' + ds.items.length + ' video).';
+          else st.textContent = 'Đang hiện ' + ds.items.length + ' video đề xuất ngoài danh sách đã lưu.';
+        }
+      }
+      const psMoreBtn = document.getElementById('psMoreBtn');
+      if (psMoreBtn) {
+        psMoreBtn.disabled = isLoadingMore;
+        psMoreBtn.textContent = isLoadingMore ? '⏳ Đang tải thêm...' : '⬇ Tải thêm đề xuất';
+      }
+    }
+
+    function appendDiscoverHomeCards(mappedItems) {
+      if (!isDiscoverActive()) return;
+      const gridEl = document.getElementById('videoGrid');
+      const emptyEl = document.getElementById('emptyState');
+      if (!gridEl) return;
+      if (emptyEl) emptyEl.classList.add('hidden');
+      if (Array.isArray(mappedItems) && mappedItems.length > 0) {
+        const frag = document.createDocumentFragment();
+        mappedItems.forEach(function (item) {
+          frag.appendChild(buildHomeVideoCard(item, true));
+        });
+        gridEl.appendChild(frag);
+      }
+      updateDiscoverLoadingMoreUI(watchAudience);
+      requestAnimationFrame(updateQuickScrollFab);
+    }
+
+    function buildSidebarVideoItem(item, curId) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isCur = item.id === curId;
+      btn.className = 'ps-item' + (isCur ? ' active' : '');
+      btn.onclick = function () {
+        if (currentPlayingItem && currentPlayingItem.id === item.id) {
+          showHud(isPlayerCurrentlyPlaying());
+          return;
+        }
+        openPlayer(item);
+      };
+
+      const thumbUrl = getVideoThumbUrl(item);
+      const safeYtId = item.type === 'video' ? escapeHtml(item.ytId) : '';
+      const safeLabel = escapeHtml(item.type === 'local' ? 'Video trên máy' : (item.type === 'playlist' ? 'Playlist' : 'Video'));
+      let badge = '';
+      if (item.type === 'playlist') badge = '<span class="ps-badge">📑 Playlist</span>';
+      else if (item.type === 'local') badge = '<span class="ps-badge">📁 Offline</span>';
+
+      const psStats = buildVideoStatsText(item);
+      const psPct = getItemWatchProgressPct(item, watchAudience);
+      const psProgHtml = psPct > 0
+        ? '<div class="ps-progress-track"><div class="ps-progress-fill" style="width:' + psPct + '%"></div></div>'
+        : '';
+      btn.innerHTML =
+        '<div class="ps-thumb">' +
+          '<img src="' + escapeHtml(thumbUrl) + '" alt="" loading="lazy" onerror="handleThumbError(this, \'' + safeYtId + '\', \'' + safeLabel + '\')" />' +
+          (isCur ? '<div class="ps-now">▶ ĐANG PHÁT</div>' : badge) +
+          psProgHtml +
+        '</div>' +
+        '<div class="ps-meta">' +
+          '<p class="ps-title">' + escapeHtml(item.title || 'Video cho bé') + '</p>' +
+          '<p class="ps-ch">' + (item.type === 'local' ? '📁 ' : '📺 ') + escapeHtml(item.channel || 'Khác') + '</p>' +
+          (psStats ? ('<p class="ps-stats">' + escapeHtml(psStats) + '</p>') : '') +
+        '</div>';
+      return btn;
+    }
+
+    function appendDiscoverSidebarItems(mappedItems) {
+      const modal = document.getElementById('playerModal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      if (getActiveChannelFor(watchAudience) !== 'DISCOVER') return;
+      const listEl = document.getElementById('psList');
+      const countEl = document.getElementById('psCount');
+      if (!listEl) return;
+      const dsSide = getDiscoverState(watchAudience);
+      if (countEl) countEl.textContent = String(dsSide.items.length);
+
+      let moreBtn = document.getElementById('psMoreBtn');
+      if (Array.isArray(mappedItems) && mappedItems.length > 0) {
+        const curId = currentPlayingItem ? currentPlayingItem.id : '';
+        const frag = document.createDocumentFragment();
+        mappedItems.forEach(function (item) {
+          frag.appendChild(buildSidebarVideoItem(item, curId));
+        });
+        if (moreBtn && moreBtn.parentNode === listEl) {
+          listEl.insertBefore(frag, moreBtn);
+        } else {
+          listEl.appendChild(frag);
+        }
+      }
+
+      const canMore = Boolean(dsSide.continuation || !dsSide.query);
+      if (canMore && !moreBtn && dsSide.items.length > 0) {
+        moreBtn = document.createElement('button');
+        moreBtn.id = 'psMoreBtn';
+        moreBtn.type = 'button';
+        moreBtn.className = 'ps-load-more-btn';
+        moreBtn.onclick = function () { loadMoreDiscoverVideos(); };
+        listEl.appendChild(moreBtn);
+      } else if (!canMore && moreBtn) {
+        moreBtn.remove();
+      }
+      updateDiscoverLoadingMoreUI(watchAudience);
     }
 
     // ==================== v30: YOUTUBE DISCOVER + SEARCH + ADD TO PLAYLIST/CHANNEL ====================
@@ -5062,7 +5556,7 @@
 
       if (inp && document.activeElement !== inp) inp.value = ds.query || '';
       if (clr) clr.classList.toggle('hidden', !ds.query);
-      if (refBtn) refBtn.disabled = Boolean(ds.loading);
+      if (refBtn) refBtn.disabled = Boolean(ds.loadingRefresh);
       if (st) {
         if (ds.loading) {
           st.textContent = ds.query ? ('⏳ Đang tìm "' + ds.query + '" trên YouTube...') : '⏳ Đang tải đề xuất YouTube mới...';
@@ -5122,28 +5616,36 @@
       const aud = watchAudience;
       const ds = getDiscoverState(aud);
       if (ds.loading) return;
+      const isAppend = Boolean(append);
       ds.loading = true;
+      ds.loadingRefresh = !isAppend;
+      ds.loadingMore = isAppend;
       ds.error = '';
-      if (!append) {
+      if (!isAppend) {
         ds.items = [];
         ds.continuation = '';
+        ds.consecutiveEmptyAppends = 0;
+        renderKidView();
+        const modalPre = document.getElementById('playerModal');
+        if (modalPre && !modalPre.classList.contains('hidden') && !isPlayerMinimized) renderPlayerSidebar(false);
+      } else {
+        // v37: True Append — only flip bottom load-more label; never wipe grid or flicker top Refresh button!
+        updateDiscoverLoadingMoreUI(aud);
       }
-      renderKidView();
-      const modalPre = document.getElementById('playerModal');
-      if (modalPre && !modalPre.classList.contains('hidden')) renderPlayerSidebar(false);
 
+      let mapped = [];
       try {
         let endpoint = '/api/yt/discover';
         let body = { audience: aud };
         if (ds.query) {
           endpoint = '/api/yt/search';
-          body = append && ds.continuation ? { query: ds.query, token: ds.continuation } : { query: ds.query };
-        } else if (append && ds.continuation) {
+          body = isAppend && ds.continuation ? { query: ds.query, token: ds.continuation } : { query: ds.query };
+        } else if (isAppend && ds.continuation) {
           body = { audience: aud, token: ds.continuation, mode: ds.mode || 'next' };
         } else {
-          if (append) ds.seedIdx = (ds.seedIdx || 0) + 1;
+          if (isAppend) ds.seedIdx = (ds.seedIdx || 0) + 1;
           let seeds = pickDiscoverSeeds(aud, ds.seedIdx);
-          if (!append && ds.overrideSeed && /^[a-zA-Z0-9_-]{11}$/.test(ds.overrideSeed)) {
+          if (!isAppend && ds.overrideSeed && /^[a-zA-Z0-9_-]{11}$/.test(ds.overrideSeed)) {
             seeds = [ds.overrideSeed].concat(seeds.filter(function (x) { return x !== ds.overrideSeed; })).slice(0, 3);
             ds.overrideSeed = '';
           }
@@ -5163,7 +5665,6 @@
         const existingInFeed = {};
         ds.items.forEach(function (x) { if (x && x.ytId) existingInFeed[x.ytId] = true; });
 
-        const mapped = [];
         rawItems.forEach(function (r) {
           if (!r || !r.ytId || existingInFeed[r.ytId]) return;
           // In auto-Discover mode (no search query), strictly exclude videos already added to this warehouse!
@@ -5185,17 +5686,39 @@
           });
         });
 
-        ds.items = append ? ds.items.concat(mapped) : mapped;
+        if (isAppend) {
+          if (mapped.length > 0) {
+            ds.items = ds.items.concat(mapped);
+            ds.consecutiveEmptyAppends = 0;
+          } else {
+            ds.consecutiveEmptyAppends = (ds.consecutiveEmptyAppends || 0) + 1;
+          }
+        } else {
+          ds.items = mapped;
+          ds.consecutiveEmptyAppends = 0;
+        }
         ds.mode = data.mode || ds.mode || 'next';
         ds.continuation = data.continuation || '';
       } catch (err) {
         ds.error = (err && err.message) ? err.message : 'Không tải được đề xuất YouTube (kiểm tra Wi-Fi).';
       } finally {
         ds.loading = false;
+        ds.loadingRefresh = false;
+        ds.loadingMore = false;
+        ds.lastAutoLoadAt = Date.now();
         if (watchAudience === aud) {
-          renderKidView();
-          const modal = document.getElementById('playerModal');
-          if (modal && !modal.classList.contains('hidden')) renderPlayerSidebar(false);
+          if (!isAppend) {
+            renderKidView();
+            const modal = document.getElementById('playerModal');
+            if (modal && !modal.classList.contains('hidden') && !isPlayerMinimized) renderPlayerSidebar(false);
+          } else {
+            // v37: Append new cards seamlessly in place (preserves scrollY on Home & prevents Refresh button flicker in Sidebar)
+            appendDiscoverHomeCards(mapped);
+            const modal = document.getElementById('playerModal');
+            if (modal && !modal.classList.contains('hidden') && !isPlayerMinimized) {
+              appendDiscoverSidebarItems(mapped);
+            }
+          }
         }
       }
     }
@@ -5253,6 +5776,8 @@
     }
 
     function loadMoreDiscoverVideos() {
+      const ds = getDiscoverState(watchAudience);
+      if (ds) ds.consecutiveEmptyAppends = 0;
       loadDiscoverFeed(true);
     }
 
@@ -5471,7 +5996,7 @@
 
     function syncPlayerModalViewport(force) {
       const modal = document.getElementById('playerModal');
-      if (!modal || modal.classList.contains('hidden')) return;
+      if (!modal || modal.classList.contains('hidden') || isPlayerMinimized) return;
 
       updateLockedPlayerSafeTop(false);
       resetPlayerDocScroll();
@@ -5553,7 +6078,7 @@
       lastPlayerViewportSig = readPlayerViewportSig();
       playerViewportWatchTimer = setInterval(function () {
         const modal = document.getElementById('playerModal');
-        if (!modal || modal.classList.contains('hidden')) {
+        if (!modal || modal.classList.contains('hidden') || isPlayerMinimized) {
           stopPlayerViewportWatch();
           return;
         }
@@ -5805,6 +6330,14 @@
     function fitPlayerToViewport(force) {
       const modal = document.getElementById('playerModal');
       if (!modal || modal.classList.contains('hidden')) return;
+      if (isPlayerMinimized) {
+        const stageMini = document.getElementById('ytStageFit');
+        if (stageMini) {
+          stageMini.style.width = '100%';
+          stageMini.style.height = '100%';
+        }
+        return;
+      }
 
       const stageBox = document.getElementById('playerVideoStage');
       const stage = document.getElementById('ytStageFit');
@@ -6265,6 +6798,8 @@
 
       isExternalDisplayConnected = next;
       document.documentElement.classList.toggle('hdmi-connected', next);
+      updateMiniPlayerMeta();
+      syncNativeBackgroundAudioConfig();
 
       if (next) {
         if (!isParentWatchMode() && (state.timerLocked || state.remainingSec <= 0)) {
@@ -6409,11 +6944,15 @@
     function updatePlayPauseIcon(playing) {
       isPlaybackActive = Boolean(playing);
       if (isNativeApp()) postNativeMessage({ action: 'setIdleTimer', disabled: isPlaybackActive });
-      const icon = document.getElementById('playPauseIcon');
-      if (!icon) return;
-      icon.innerHTML = playing
+      const pathHtml = playing
         ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
         : '<path d="M8 5v14l11-7z"/>';
+      const icon = document.getElementById('playPauseIcon');
+      if (icon) icon.innerHTML = pathHtml;
+      const miniIcon = document.getElementById('miniPlayPauseIcon');
+      if (miniIcon) miniIcon.innerHTML = pathHtml;
+      syncNativeBackgroundAudioConfig();
+      pushNativeNowPlaying(isPlaybackActive, undefined, undefined, true);
     }
 
     function setPausedOverlay(visible) {
@@ -7371,9 +7910,15 @@
       if (currentPlayingItem && !currentPlayingItem.isDiscover && safeCur >= 3) {
         saveWatchProgress(false, safeCur, safeDur);
       }
+      const miniProg = document.getElementById('miniPlayerProgressFill');
+      if (miniProg) {
+        const pctMini = safeDur > 0 ? Math.max(0, Math.min(100, (safeCur / safeDur) * 100)) : 0;
+        miniProg.style.width = pctMini.toFixed(2) + '%';
+      }
       if (isPlayerCurrentlyPlaying()) {
         wtStartOrTick(false);
       }
+      pushNativeNowPlaying(isPlayerCurrentlyPlaying(), safeCur, safeDur, false);
     }
 
     function startSeekPolling() {
@@ -7623,6 +8168,35 @@
 
     function scheduleAutoPlaySafeguard() {
       clearTimeout(autoPlayCheckTimer);
+      // v37: On native iOS app (iPhone 7 Plus, XS Max, iPad), mediaTypesRequiringUserActionForPlayback = []
+      // so audio autoplay is ALWAYS permitted. Never auto-mute or flash "Chạm để bật tiếng" on slower A10/network loads!
+      if (isNativeApp()) {
+        autoPlayCheckTimer = setTimeout(function () {
+          if (userPausedManually || isCurrentLocal() || !currentPlayingItem) return;
+          if (document.getElementById('playerModal').classList.contains('hidden')) return;
+          if (!ytPlayer || !ytPlayerReady) return;
+          try {
+            const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+            if (st === 1 || st === 3) {
+              autoPlayMutedFallback = false;
+              showUnmutePrompt(false);
+              return;
+            }
+            if (ytPlayer.playVideo) ytPlayer.playVideo();
+            autoPlayCheckTimer = setTimeout(function () {
+              if (userPausedManually || isCurrentLocal() || !currentPlayingItem || !ytPlayer) return;
+              try {
+                const st2 = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+                if (st2 !== 1 && st2 !== 3 && ytPlayer.playVideo) {
+                  ytPlayer.playVideo();
+                }
+              } catch (e) {}
+            }, 1300);
+          } catch (e) {}
+        }, 1100);
+        return;
+      }
+
       autoPlayCheckTimer = setTimeout(function () {
         if (userPausedManually || isCurrentLocal() || !currentPlayingItem) return;
         if (document.getElementById('playerModal').classList.contains('hidden')) return;
@@ -7643,9 +8217,9 @@
               updateMuteButton(true);
               showUnmutePrompt(true);
             } catch (e) {}
-          }, 650);
+          }, 1000);
         } catch (e) {}
-      }, 700);
+      }, 1000);
     }
 
     function mountYouTubePlayer(item) {
@@ -7726,7 +8300,7 @@
               wtStartOrTick(false);
               setPausedOverlay(false);
               try {
-                if (ev.target.isMuted && !ev.target.isMuted()) {
+                if (isNativeApp() || (ev.target.isMuted && !ev.target.isMuted())) {
                   autoPlayMutedFallback = false;
                   showUnmutePrompt(false);
                 }
@@ -7847,15 +8421,81 @@
       playLocalSourceNow(URL.createObjectURL(blob), true);
     }
 
+    function updateMiniPlayerMeta() {
+      const titleEl = document.getElementById('miniPlayerTitle');
+      const chEl = document.getElementById('miniPlayerChannel');
+      if (!currentPlayingItem) return;
+      if (titleEl) titleEl.textContent = currentPlayingItem.title || 'Đang phát video';
+      if (chEl) {
+        const chName = currentPlayingItem.channel || (currentPlayingItem.type === 'local' ? 'Video trên máy' : 'YouTube');
+        chEl.textContent = isExternalDisplayConnected ? ('📺 Đang chiếu trên TV · ' + chName) : chName;
+      }
+    }
+
+    function minimizePlayer() {
+      if (!currentPlayingItem || isPlayerMinimized) return;
+      const modal = document.getElementById('playerModal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      isPlayerMinimized = true;
+      clearTimeout(hudHideTimer);
+      stopPlayerViewportWatch();
+      lastModalBoxKey = '';
+      modal.style.top = '';
+      modal.style.left = '';
+      modal.style.right = '';
+      modal.style.bottom = '';
+      modal.style.width = '';
+      modal.style.height = '';
+      modal.style.removeProperty('--pm-bottom-cut');
+      modal.classList.add('minimized');
+      document.documentElement.classList.add('has-mini-player');
+      setPlayerBackdrop(false);
+      updateMiniPlayerMeta();
+      requestAnimationFrame(function () {
+        fitPlayerToViewport(true);
+        updateQuickScrollFab();
+      });
+    }
+
+    function expandMiniPlayer() {
+      if (!currentPlayingItem) return;
+      const modal = document.getElementById('playerModal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      if (!isPlayerMinimized) return;
+      isPlayerMinimized = false;
+      modal.classList.remove('minimized');
+      document.documentElement.classList.remove('has-mini-player');
+      setPlayerBackdrop(true);
+      updateQuickScrollFab();
+      lastModalBoxKey = '';
+      lastFitWidth = 0;
+      lastFitHeight = 0;
+      updateLockedPlayerSafeTop(true);
+      applyPlayerSidebarState();
+      renderPlayerSidebar(true);
+      syncPlayerModalViewport(true);
+      requestAnimationFrame(function () { syncPlayerModalViewport(true); });
+      startPlayerViewportWatch();
+      showHud(isPlayerCurrentlyPlaying());
+    }
+
     function openPlayer(item, opts) {
       if (!item) return;
+      const preserveResume = Boolean(opts && opts.preserveResume);
+      const fromReport = Boolean(opts && opts.fromReport);
+      const keepMinimized = Boolean(opts && opts.keepMinimized && isPlayerMinimized);
+
+      // v37: Tapping the SAME video already playing in Mini Player expands seamlessly with 0 reload!
+      if (isPlayerMinimized && currentPlayingItem && currentPlayingItem.id === item.id && !preserveResume && !fromReport && !keepMinimized) {
+        expandMiniPlayer();
+        return;
+      }
+
       // v31: Save previous video progress & flush watch report session before switching videos
       if (currentPlayingItem && currentPlayingItem.id !== item.id) {
         wtStopAndFlush();
         saveWatchProgress(true);
       }
-      const preserveResume = Boolean(opts && opts.preserveResume);
-      const fromReport = Boolean(opts && opts.fromReport);
       if (!preserveResume) {
         localResumeStartSec = 0;
         localResumeStartPaused = false;
@@ -7886,29 +8526,48 @@
       updateAutoPlayNextUI();
 
       document.getElementById('hudVideoTitle').textContent = item.title || 'Đang phát video';
+      updateMiniPlayerMeta();
       updateHudSaveDiscoverBtn();
+      syncNativeBackgroundAudioConfig();
+      pushNativeNowPlaying(true, localResumeStartSec || 0, 0, true);
 
       if (!isParentWatchMode() && !state.timerRunning && state.remainingSec > 0) {
         startKidTimerClock();
       }
+      syncLocalKidTimerToNative(false);
 
-      document.getElementById('playerModal').classList.remove('hidden');
-      updateQuickScrollFab();
-      setPlayerBackdrop(true);
-      lastModalBoxKey = '';
-      updateLockedPlayerSafeTop(true);
-      // Tự động gọi toàn màn hình ngay trong thao tác chạm chọn video để ẩn thanh địa chỉ/công cụ
-      // v26: luôn bật trên <html> để các màn Hết giờ / PIN vẫn nằm trong toàn màn hình
-      if (!isFullscreenActive() && shouldKeepFullscreen()) {
-        hideFsGate();
-        enterAppFullscreen(false);
+      const pModal = document.getElementById('playerModal');
+      pModal.classList.remove('hidden');
+      if (keepMinimized) {
+        pModal.classList.add('minimized');
+        document.documentElement.classList.add('has-mini-player');
+        requestAnimationFrame(function () {
+          fitPlayerToViewport(true);
+          updateQuickScrollFab();
+        });
+      } else {
+        isPlayerMinimized = false;
+        pModal.classList.remove('minimized');
+        document.documentElement.classList.remove('has-mini-player');
+        updateQuickScrollFab();
+        setPlayerBackdrop(true);
+        lastModalBoxKey = '';
+        lastFitWidth = 0;
+        lastFitHeight = 0;
+        updateLockedPlayerSafeTop(true);
+        // Tự động gọi toàn màn hình ngay trong thao tác chạm chọn video để ẩn thanh địa chỉ/công cụ
+        // v26: luôn bật trên <html> để các màn Hết giờ / PIN vẫn nằm trong toàn màn hình
+        if (!isFullscreenActive() && shouldKeepFullscreen()) {
+          hideFsGate();
+          enterAppFullscreen(false);
+        }
+        applyPlayerSidebarState();
+        renderPlayerSidebar(true);
+        syncPlayerModalViewport(true);
+        requestAnimationFrame(function () { syncPlayerModalViewport(true); });
+        startPlayerViewportWatch();
+        showHud(true);
       }
-      applyPlayerSidebarState();
-      renderPlayerSidebar(true);
-      syncPlayerModalViewport(true);
-      requestAnimationFrame(function () { syncPlayerModalViewport(true); });
-      startPlayerViewportWatch();
-      showHud(true);
 
       const ytCont = document.getElementById('ytPlayerContainer');
       const locCont = document.getElementById('localVideoContainer');
@@ -8059,8 +8718,15 @@
       lastFitWidth = 0;
       lastFitHeight = 0;
       lastModalBoxKey = '';
+      isPlayerMinimized = false;
+      bgAudioKeptPlayingInBg = false;
+      document.documentElement.classList.remove('has-mini-player');
+      clearNativeNowPlaying();
+      syncNativeBackgroundAudioConfig();
+      syncLocalKidTimerToNative(false);
       const modal = document.getElementById('playerModal');
       if (modal) {
+        modal.classList.remove('minimized');
         modal.classList.add('hidden');
         modal.style.top = '';
         modal.style.left = '';
@@ -8196,9 +8862,7 @@
       chipsEl.classList.remove('hidden');
 
       const activeSbChip = chipsEl.querySelector('.ps-chip.active');
-      if (activeSbChip && typeof activeSbChip.scrollIntoView === 'function') {
-        try { activeSbChip.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
-      }
+      scrollChipIntoViewHorizontally(chipsEl, activeSbChip);
 
       const isDiscSidebar = curFilter === 'DISCOVER';
       const dsSide = isDiscSidebar ? getDiscoverState(watchAudience) : null;
@@ -8206,8 +8870,9 @@
       if (refBtn) {
         refBtn.classList.toggle('hidden', !isDiscSidebar);
         if (isDiscSidebar && dsSide) {
-          refBtn.disabled = Boolean(dsSide.loading);
-          refBtn.textContent = dsSide.loading ? '⏳ Đang tải...' : '🔄 Mới';
+          // v37: Bind Refresh button strictly to loadingRefresh so infinite scroll never flickers it!
+          refBtn.disabled = Boolean(dsSide.loadingRefresh);
+          refBtn.textContent = dsSide.loadingRefresh ? '⏳ Đang tải...' : '🔄 Mới';
         }
       }
 
@@ -8224,51 +8889,17 @@
 
       const curId = currentPlayingItem ? currentPlayingItem.id : '';
       list.forEach(function (item) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        const isCur = item.id === curId;
-        btn.className = 'ps-item' + (isCur ? ' active' : '');
-        btn.onclick = function () {
-          if (currentPlayingItem && currentPlayingItem.id === item.id) {
-            showHud(isPlayerCurrentlyPlaying());
-            return;
-          }
-          openPlayer(item);
-        };
-
-        const thumbUrl = getVideoThumbUrl(item);
-        const safeYtId = item.type === 'video' ? escapeHtml(item.ytId) : '';
-        const safeLabel = escapeHtml(item.type === 'local' ? 'Video trên máy' : (item.type === 'playlist' ? 'Playlist' : 'Video'));
-        let badge = '';
-        if (item.type === 'playlist') badge = '<span class="ps-badge">📑 Playlist</span>';
-        else if (item.type === 'local') badge = '<span class="ps-badge">📁 Offline</span>';
-
-        const psStats = buildVideoStatsText(item);
-        const psPct = getItemWatchProgressPct(item, watchAudience);
-        const psProgHtml = psPct > 0
-          ? '<div class="ps-progress-track"><div class="ps-progress-fill" style="width:' + psPct + '%"></div></div>'
-          : '';
-        btn.innerHTML =
-          '<div class="ps-thumb">' +
-            '<img src="' + escapeHtml(thumbUrl) + '" alt="" loading="lazy" onerror="handleThumbError(this, \'' + safeYtId + '\', \'' + safeLabel + '\')" />' +
-            (isCur ? '<div class="ps-now">▶ ĐANG PHÁT</div>' : badge) +
-            psProgHtml +
-          '</div>' +
-          '<div class="ps-meta">' +
-            '<p class="ps-title">' + escapeHtml(item.title || 'Video cho bé') + '</p>' +
-            '<p class="ps-ch">' + (item.type === 'local' ? '📁 ' : '📺 ') + escapeHtml(item.channel || 'Khác') + '</p>' +
-            (psStats ? ('<p class="ps-stats">' + escapeHtml(psStats) + '</p>') : '') +
-          '</div>';
-        listEl.appendChild(btn);
+        listEl.appendChild(buildSidebarVideoItem(item, curId));
       });
 
-      // v33: Add "Tải thêm đề xuất" button at bottom of sidebar list in Discover tab
+      // v33/v37: Add "Tải thêm đề xuất" button at bottom of sidebar list in Discover tab
       if (isDiscSidebar && dsSide && (dsSide.continuation || !dsSide.query)) {
         const moreBtn = document.createElement('button');
+        moreBtn.id = 'psMoreBtn';
         moreBtn.type = 'button';
         moreBtn.className = 'ps-load-more-btn';
-        moreBtn.disabled = Boolean(dsSide.loading);
-        moreBtn.textContent = dsSide.loading ? '⏳ Đang tải thêm...' : '⬇ Tải thêm đề xuất';
+        moreBtn.disabled = Boolean(dsSide.loadingMore);
+        moreBtn.textContent = dsSide.loadingMore ? '⏳ Đang tải thêm...' : '⬇ Tải thêm đề xuất';
         moreBtn.onclick = function () { loadMoreDiscoverVideos(); };
         listEl.appendChild(moreBtn);
       }
@@ -8289,7 +8920,7 @@
       const list = getFilteredVideos();
       if (list.length <= 1) { skipSeconds(-99999); return; }
       const idx = list.findIndex(function (v) { return v.id === currentPlayingItem.id; });
-      openPlayer(list[idx <= 0 ? list.length - 1 : idx - 1]);
+      openPlayer(list[idx <= 0 ? list.length - 1 : idx - 1], { keepMinimized: isPlayerMinimized });
     }
 
     function nextVideo() {
@@ -8303,7 +8934,7 @@
       const list = getFilteredVideos();
       if (list.length <= 1) { skipSeconds(-99999); return; }
       const idx = list.findIndex(function (v) { return v.id === currentPlayingItem.id; });
-      openPlayer(list[(idx === -1 || idx >= list.length - 1) ? 0 : idx + 1]);
+      openPlayer(list[(idx === -1 || idx >= list.length - 1) ? 0 : idx + 1], { keepMinimized: isPlayerMinimized });
     }
 
     // ==================== COUNTDOWN TIMER ====================
@@ -8414,6 +9045,7 @@
 
     function hideTimeUpOverlay() {
       document.getElementById('timeUpOverlay').classList.add('hidden');
+      syncLocalKidTimerToNative(true);
       if (isExternalDisplayConnected) {
         sendTVCommand({ type: 'clearTimeUp', kidTimerDeadlineMs: getActiveKidTimerDeadlineMs() });
       }
@@ -8726,6 +9358,7 @@
       switchParentTab('videos');
       switchManageAudience(initialAudience || watchAudience || 'kid');
       updateTimerUI();
+      updateBgAudioSettingsUI();
       window.scrollTo(0, 0);
     }
 
@@ -8779,24 +9412,226 @@
       }
     }
 
+    // ==================== v37: PHÁT TIẾNG KHI TẮT MÀN HÌNH / ẨN APP (KIỂU A + KIỂU 1) ====================
+    function isBgAudioEnabledForAudience(aud) {
+      if (aud === 'parent') return state.bgAudioParent !== false;
+      return Boolean(state.bgAudioKid);
+    }
+
+    function isBgAudioEnabledForCurrentAudience() {
+      return isBgAudioEnabledForAudience(watchAudience);
+    }
+
+    function updateBgAudioSettingsUI() {
+      const pEl = document.getElementById('bgAudioParentToggle');
+      const kEl = document.getElementById('bgAudioKidToggle');
+      if (pEl) pEl.checked = state.bgAudioParent !== false;
+      if (kEl) kEl.checked = Boolean(state.bgAudioKid);
+    }
+
+    function toggleBgAudioPref(aud, enabled) {
+      if (aud === 'parent') {
+        state.bgAudioParent = Boolean(enabled);
+      } else {
+        state.bgAudioKid = Boolean(enabled);
+      }
+      saveState();
+      updateBgAudioSettingsUI();
+      syncNativeBackgroundAudioConfig();
+      syncLocalKidTimerToNative(false);
+      const label = aud === 'parent' ? 'Kênh Bố Mẹ' : 'Kênh Của Bé';
+      showToast((enabled ? '🔊 Đã bật' : '🔇 Đã tắt') + ' phát tiếng khi khóa màn hình / ẩn app cho ' + label + '.', 'success');
+    }
+
+    function syncNativeBackgroundAudioConfig() {
+      if (!isNativeApp()) return;
+      const modal = document.getElementById('playerModal');
+      const playerOpen = Boolean(currentPlayingItem && modal && !modal.classList.contains('hidden'));
+      const allowed = Boolean(
+        playerOpen &&
+        !isExternalDisplayConnected &&
+        !userPausedManually &&
+        isBgAudioEnabledForCurrentAudience() &&
+        (isParentWatchMode() || (!state.timerLocked && state.remainingSec > 0))
+      );
+      postNativeMessage({ action: 'setBackgroundAudioMode', enabled: allowed });
+    }
+
+    function syncLocalKidTimerToNative(unlockFlag) {
+      if (!isNativeApp()) return;
+      const modal = document.getElementById('playerModal');
+      const playerOpen = Boolean(currentPlayingItem && modal && !modal.classList.contains('hidden'));
+      const shouldArm = Boolean(
+        !isExternalDisplayConnected &&
+        !isParentWatchMode() &&
+        isBgAudioEnabledForCurrentAudience() &&
+        playerOpen &&
+        !userPausedManually &&
+        !state.timerLocked &&
+        state.remainingSec > 0 &&
+        kidTimerDeadlineMs > 0
+      );
+      postNativeMessage({
+        action: 'syncLocalKidTimer',
+        deadlineMs: shouldArm ? kidTimerDeadlineMs : 0,
+        unlock: Boolean(unlockFlag)
+      });
+    }
+
+    function pushNativeNowPlaying(playing, curSec, durSec, force) {
+      if (!isNativeApp() || !currentPlayingItem) return;
+      const now = Date.now();
+      if (!force && (now - lastNowPlayingSyncAt) < 1800) return;
+      lastNowPlayingSyncAt = now;
+      let cur = (typeof curSec === 'number' && isFinite(curSec)) ? curSec : getLocalPlaybackSeconds();
+      let dur = (typeof durSec === 'number' && isFinite(durSec)) ? durSec : 0;
+      if (dur <= 0) {
+        if (isExternalDisplayConnected) {
+          dur = tvLastDur || 0;
+          cur = tvLastCur || cur;
+        } else if (isCurrentLocal()) {
+          const v = document.getElementById('localVideoEl');
+          if (v && isFinite(v.duration)) dur = v.duration;
+        } else if (ytPlayer && typeof ytPlayer.getDuration === 'function') {
+          try { dur = ytPlayer.getDuration() || 0; } catch (e) {}
+        }
+      }
+      postNativeMessage({
+        action: 'updateNowPlaying',
+        active: true,
+        title: currentPlayingItem.title || 'Đang phát video',
+        channel: currentPlayingItem.channel || 'Kênh Bé Xem',
+        duration: Math.max(0, Number(dur) || 0),
+        currentTime: Math.max(0, Number(cur) || 0),
+        playing: Boolean(playing),
+        bgAudioAllowed: Boolean(!isExternalDisplayConnected && !userPausedManually && isBgAudioEnabledForCurrentAudience())
+      });
+    }
+
+    function clearNativeNowPlaying() {
+      if (!isNativeApp()) return;
+      lastNowPlayingSyncAt = 0;
+      postNativeMessage({ action: 'updateNowPlaying', active: false });
+    }
+
+    function nudgeYouTubeIframeResume() {
+      try {
+        if (ytPlayer && typeof ytPlayer.playVideo === 'function') {
+          ytPlayer.playVideo();
+        }
+        const iframe = document.querySelector('#ytPlayerMount iframe');
+        if (iframe && iframe.contentWindow) {
+          iframe.contentWindow.postMessage({ __kbxCmd: 'resumeBgAudio' }, '*');
+        }
+      } catch (e) {}
+    }
+
+    window.__kbxEnsureBackgroundAudioPlaying = function () {
+      if (!currentPlayingItem || userPausedManually || isExternalDisplayConnected) return;
+      if (!isBgAudioEnabledForCurrentAudience()) return;
+      if (!isParentWatchMode() && (state.timerLocked || state.remainingSec <= 0)) return;
+      if (isCurrentLocal()) {
+        const vid = document.getElementById('localVideoEl');
+        if (vid && vid.paused && !vid.ended) {
+          vid.play().catch(function () {});
+        }
+        return;
+      }
+      nudgeYouTubeIframeResume();
+    };
+
+    window.__onLocalNativeTimerExpired = function () {
+      wtStopAndFlush();
+      saveWatchProgress(true);
+      bgAudioKeptPlayingInBg = false;
+      if (!isParentWatchMode()) {
+        state.remainingSec = 0;
+        state.timerRunning = false;
+        state.timerLocked = true;
+        kidTimerDeadlineMs = 0;
+        saveState();
+        updateTimerUI();
+        showTimeUpOverlay();
+      }
+    };
+
+    window.__onNativeRemoteCommand = function (payload) {
+      if (!payload || !currentPlayingItem) return;
+      const cmd = payload.cmd;
+      if (cmd === 'toggle') {
+        togglePlayPause();
+      } else if (cmd === 'pause') {
+        if (isPlayerCurrentlyPlaying() || isPlaybackActive) togglePlayPause();
+        else {
+          userPausedManually = true;
+          syncNativeBackgroundAudioConfig();
+          pushNativeNowPlaying(false, undefined, undefined, true);
+        }
+      } else if (cmd === 'play') {
+        if (!isParentWatchMode() && (state.timerLocked || state.remainingSec <= 0)) return;
+        if (!isPlayerCurrentlyPlaying()) togglePlayPause();
+        else {
+          userPausedManually = false;
+          syncNativeBackgroundAudioConfig();
+          pushNativeNowPlaying(true, undefined, undefined, true);
+        }
+      } else if (cmd === 'next') {
+        nextVideo();
+      } else if (cmd === 'prev') {
+        prevVideo();
+      } else if (cmd === 'seek' && typeof payload.position === 'number' && isFinite(payload.position)) {
+        const target = Math.max(0, payload.position);
+        if (isExternalDisplayConnected) {
+          sendTVCommand({ type: 'seek', time: target });
+        } else if (isCurrentLocal()) {
+          const v = document.getElementById('localVideoEl');
+          if (v) { v.currentTime = target; syncSeekUI(target, v.duration); }
+        } else if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
+          try {
+            ytPlayer.seekTo(target, true);
+            syncSeekUI(target, ytPlayer.getDuration ? ytPlayer.getDuration() : 0);
+          } catch (e) {}
+        }
+      }
+    };
+
     function handleEnterAppBackground() {
       saveWatchProgress(true);
-      if (isExternalDisplayConnected && tvIsPlaying) {
+      const modal = document.getElementById('playerModal');
+      const playerOpen = Boolean(currentPlayingItem && modal && !modal.classList.contains('hidden'));
+      const activePlaying = Boolean((isPlayerCurrentlyPlaying() || isPlaybackActive) && !userPausedManually);
+      const keepBgAudio = Boolean(
+        playerOpen &&
+        !isExternalDisplayConnected &&
+        isBgAudioEnabledForCurrentAudience() &&
+        activePlaying &&
+        (isParentWatchMode() || (!state.timerLocked && state.remainingSec > 0))
+      );
+
+      if ((isExternalDisplayConnected && tvIsPlaying) || keepBgAudio) {
         wtStartOrTick(true);
       } else {
         wtStopAndFlush();
       }
 
-      const modal = document.getElementById('playerModal');
-      const playerOpen = Boolean(currentPlayingItem && modal && !modal.classList.contains('hidden'));
-
       if (!isAppInBackground) {
         isAppInBackground = true;
         clearTimeout(bgResumeRetryTimer);
         if (playerOpen && !isExternalDisplayConnected) {
-          wasPlayingBeforeBackground = Boolean((isPlayerCurrentlyPlaying() || isPlaybackActive) && !userPausedManually);
-          pauseActivePlayerNow();
+          if (keepBgAudio) {
+            bgAudioKeptPlayingInBg = true;
+            wasPlayingBeforeBackground = false;
+            syncNativeBackgroundAudioConfig();
+            pushNativeNowPlaying(true, undefined, undefined, true);
+            window.__kbxEnsureBackgroundAudioPlaying();
+          } else {
+            bgAudioKeptPlayingInBg = false;
+            wasPlayingBeforeBackground = activePlaying;
+            pauseActivePlayerNow();
+            syncNativeBackgroundAudioConfig();
+          }
         } else {
+          bgAudioKeptPlayingInBg = false;
           wasPlayingBeforeBackground = false;
         }
       }
@@ -8815,12 +9650,18 @@
           }
         }
         syncKidTimerFromWallClock();
-        // When casting to HDMI TV, sync the exact deadline straight to Swift Native DispatchSourceTimer before iPad screen sleeps!
+        // When casting to HDMI TV, sync deadline to ExternalDisplayManager; when Kid bg-audio is ON, sync deadline to local Swift watchdog!
         if (isExternalDisplayConnected) {
           syncKidTimerToTV();
+        } else if (keepBgAudio && state.remainingSec > 0 && !state.timerLocked) {
+          if (!kidTimerDeadlineMs) {
+            kidTimerDeadlineMs = Date.now() + Math.max(0, state.remainingSec) * 1000;
+          }
+          syncLocalKidTimerToNative(false);
         } else {
-          // When app is minimized and NOT casting to TV, freeze wall-clock countdown until user returns
+          // When app is minimized and NOT casting to TV / NOT playing background audio, freeze wall-clock countdown until user returns
           kidTimerDeadlineMs = 0;
+          syncLocalKidTimerToNative(false);
         }
         saveState();
       }
@@ -8828,7 +9669,9 @@
 
     function handleReturnAppForeground() {
       const returningFromBg = isAppInBackground;
+      const wasBgAudioRunning = bgAudioKeptPlayingInBg;
       isAppInBackground = false;
+      bgAudioKeptPlayingInBg = false;
       clearTimeout(bgResumeRetryTimer);
 
       if (!isParentWatchMode()) {
@@ -8837,12 +9680,32 @@
         }
         syncKidTimerFromWallClock();
         updateTimerUI();
+        syncLocalKidTimerToNative(false);
       }
 
       const modal = document.getElementById('playerModal');
       const playerOpen = Boolean(currentPlayingItem && modal && !modal.classList.contains('hidden'));
       if (!playerOpen || isExternalDisplayConnected) {
         wasPlayingBeforeBackground = false;
+        return;
+      }
+
+      if (wasBgAudioRunning) {
+        if (!isParentWatchMode() && (state.timerLocked || state.remainingSec <= 0)) {
+          return;
+        }
+        if (userPausedManually) {
+          // User manually paused from Lock Screen / Control Center while in background
+          updatePlayPauseIcon(false);
+          setPausedOverlay(true);
+          return;
+        }
+        if (isPlayerCurrentlyPlaying()) {
+          wtStartOrTick(false);
+        } else {
+          // Safety resume in case iOS momentarily paused WebKit on unlock
+          playActivePlayerNow();
+        }
         return;
       }
 
@@ -8898,7 +9761,7 @@
       const playerModal = document.getElementById('playerModal');
       const visibleHome = Boolean(
         kidView && !kidView.classList.contains('hidden') &&
-        (!playerModal || playerModal.classList.contains('hidden'))
+        (!playerModal || playerModal.classList.contains('hidden') || isPlayerMinimized)
       );
       const scrollH = document.documentElement.scrollHeight || document.body.scrollHeight || 0;
       const winH = window.innerHeight || 0;
@@ -10752,12 +11615,14 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '36',
+        version: '37',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
         timerLimitMin: state.timerLimitMin,
         autoPlayNext: state.autoPlayNext,
+        bgAudioParent: state.bgAudioParent !== false,
+        bgAudioKid: Boolean(state.bgAudioKid),
         channels: state.channels,
         playlists: getTrackedPlaylists('kid'),
         discoverHistory: Array.isArray(state.discoverHistory) ? state.discoverHistory : [],
@@ -10781,7 +11646,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v36-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v37-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -10789,7 +11654,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v36-backup.json';
+        a.download = 'kenh-be-xem-v37-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -10832,7 +11697,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v36-full-backup.zip',
+          filename: 'kenh-be-xem-v37-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -10944,6 +11809,8 @@
 
       if (typeof parsed.pin === 'string' && /^\d{4}$/.test(parsed.pin)) state.pin = parsed.pin;
       if (typeof parsed.autoPlayNext === 'boolean') state.autoPlayNext = parsed.autoPlayNext;
+      if (typeof parsed.bgAudioParent === 'boolean') state.bgAudioParent = parsed.bgAudioParent;
+      if (typeof parsed.bgAudioKid === 'boolean') state.bgAudioKid = parsed.bgAudioKid;
       if (parsed.watchProgress && typeof parsed.watchProgress === 'object') {
         state.watchProgress = sanitizeWatchProgressMap(parsed.watchProgress, null);
       }
@@ -11090,7 +11957,7 @@
         document.documentElement.classList.add('is-native-app');
         if (isIpadNative()) document.documentElement.classList.add('is-ipad-native');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v36 • Ứng dụng iPad/iPhone độc lập • iOS 15+, HDMI Lock Timer Native & Báo cáo';
+        if (subEl) subEl.textContent = 'Phiên bản v37 • iPad/iPhone độc lập • Mini Player, Phát nền & Báo cáo';
       }
       loadFsPreference();
       injectWebAppManifest();
@@ -11101,6 +11968,7 @@
       renderKidView();
       updateTimerUI();
       updateAutoPlayNextUI();
+      updateBgAudioSettingsUI();
       updateFullscreenButtons();
       startCountdownLoop();
       hydrateLocalThumbCache();
@@ -11130,16 +11998,20 @@
         wtStopAndFlush();
       });
 
-      // v30/v33: Quick-scroll FAB update + Infinite scroll for Discover YouTube tab
+      // v30/v33/v37: Quick-scroll FAB update + True-Append Infinite scroll for Discover YouTube tab (with bounce cooldown)
       window.addEventListener('scroll', function () {
         updateQuickScrollFab();
         wakeQuickScrollFab();
         if (!isDiscoverActive()) return;
         const pv = document.getElementById('parentView');
         if (pv && !pv.classList.contains('hidden')) return;
+        const pm = document.getElementById('playerModal');
+        if (pm && !pm.classList.contains('hidden') && !isPlayerMinimized) return;
         const ds = getDiscoverState(watchAudience);
         if (ds.loading || ds.items.length === 0) return;
         if (!ds.continuation && ds.query) return;
+        if ((ds.consecutiveEmptyAppends || 0) >= 2) return;
+        if ((Date.now() - (ds.lastAutoLoadAt || 0)) < 1500) return;
         const nearBottom = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 420);
         if (nearBottom) {
           loadDiscoverFeed(true);
@@ -11150,14 +12022,17 @@
         updateQuickScrollFab();
       }, { passive: true });
 
-      // v33: Infinite scroll inside Player Sidebar (#psList) for Discover YouTube tab
+      // v33/v37: Infinite scroll inside Player Sidebar (#psList) with cooldown to prevent rubber-band bounce flicker on iPhone 7 Plus
       const psListEl = document.getElementById('psList');
       if (psListEl) {
         psListEl.addEventListener('scroll', function () {
+          if (isPlayerMinimized) return;
           if (getActiveChannelFor(watchAudience) !== 'DISCOVER') return;
           const ds = getDiscoverState(watchAudience);
           if (ds.loading || ds.items.length === 0) return;
           if (!ds.continuation && ds.query) return;
+          if ((ds.consecutiveEmptyAppends || 0) >= 2) return;
+          if ((Date.now() - (ds.lastAutoLoadAt || 0)) < 1500) return;
           const nearBottom = (psListEl.scrollTop + psListEl.clientHeight) >= (psListEl.scrollHeight - 160);
           if (nearBottom) {
             loadDiscoverFeed(true);

@@ -21,6 +21,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
     }
 
+    func sceneWillResignActive(_ scene: UIScene) {
+        rootWebVC?.prepareForBackgroundTransition()
+    }
+
     func sceneDidEnterBackground(_ scene: UIScene) {
         rootWebVC?.notifyAppLifecycle(event: "background")
     }

@@ -82,6 +82,39 @@ enum YouTubeAdBlocker {
       if (window.__kbxYtAdBlockLoaded) return;
       window.__kbxYtAdBlockLoaded = true;
 
+      // v37: Prevent YouTube from pausing playback when screen locks or app enters background
+      try {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: function () { return false; } });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: function () { return 'visible'; } });
+        Object.defineProperty(document, 'webkitHidden', { configurable: true, get: function () { return false; } });
+        Object.defineProperty(document, 'webkitVisibilityState', { configurable: true, get: function () { return 'visible'; } });
+        var origDocAdd = Document.prototype.addEventListener;
+        Document.prototype.addEventListener = function (type) {
+          if (type === 'visibilitychange' || type === 'webkitvisibilitychange') return;
+          return origDocAdd.apply(this, arguments);
+        };
+        var origWinAdd = Window.prototype.addEventListener;
+        Window.prototype.addEventListener = function (type) {
+          if (type === 'visibilitychange' || type === 'webkitvisibilitychange' || type === 'pagehide') return;
+          return origWinAdd.apply(this, arguments);
+        };
+        window.addEventListener('message', function (ev) {
+          try {
+            var d = ev && ev.data;
+            if (d && d.__kbxCmd === 'resumeBgAudio') {
+              var vids = document.querySelectorAll('video');
+              for (var i = 0; i < vids.length; i++) {
+                var v = vids[i];
+                if (v && v.paused && !v.ended) {
+                  var p = v.play();
+                  if (p && typeof p.catch === 'function') p.catch(function () {});
+                }
+              }
+            }
+          } catch (e) {}
+        });
+      } catch (e) {}
+
       var AD_KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
 
       function pruneAds(obj) {

@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v36.ipa
+          rm -rf Payload KenhBeXem-v37.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v36.ipa Payload
-          ls -lh KenhBeXem-v36.ipa
+          zip -qry KenhBeXem-v37.ipa Payload
+          ls -lh KenhBeXem-v37.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v36-IPA
-          path: KenhBeXem-v36.ipa
+          name: KenhBeXem-v37-IPA
+          path: KenhBeXem-v37.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v36-latest"
+          TAG="v37-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v36.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v37.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v36.ipa \
-              --title "Kênh Bé Xem v36 (iPad/iPhone TrollStore)" \
-              --notes "Bản v36: Sửa triệt để lỗi màn hình đen khi mở app trên iPhone 7 Plus / iOS 15.8.8 (sửa bộ lọc IPv6 loopback ::1%lo0 trong LocalWebServer, ưu tiên giao diện .loopback & xử lý trạng thái .waiting/timeout trên iOS 15, bổ sung cơ chế tự chuyển 127.0.0.1 và nạp trực tiếp HTML dự phòng khi tải trang lỗi, cấu hình ATS localhost/127.0.0.1 rõ ràng). Giữ nguyên toàn bộ tính năng v35 (sửa lỗi crash HDMI khóa màn hình iPad, nhập PIN Đề xuất ngay trong Player, thẻ lọc Kiểu 1 cho cả 2 Kênh)."
+            gh release create "$TAG" KenhBeXem-v37.ipa \
+              --title "Kênh Bé Xem v37 (iPad / iPhone XS Max / iPhone 7 Plus)" \
+              --notes "Bản v37 (tương thích trọn bộ iPad Pro, iPhone XS Max & iPhone 7 Plus iOS 15.8.8): (1) Sửa triệt để lỗi hiện thông báo 'Chạm để bật tiếng' trong lúc video đang phát; (2) Hỗ trợ phát tiếng nền khi khóa màn hình hoặc ẩn app sang ứng dụng khác (công tắc riêng Kiểu A trong Cài đặt: mặc định bật cho Kênh Bố Mẹ, tắt cho Kênh Của Bé, có điều khiển Màn hình khóa Now Playing & bộ đếm native cắt tiếng đúng giờ khi bật cho Kênh Của Bé); (3) Thêm Mini Player trong app cho cả 2 Kênh (nút ⌄ Thu nhỏ riêng cạnh ✕ Đóng, không reload video, giao diện tối ưu cho iPhone & thẻ nổi góc phải cho iPad); (4) Sửa triệt để lỗi Infinite Scroll màn hình chính bị văng ngược lên đầu trang và lỗi chớp nhá nút Làm mới trong cột cuộn Player."
           fi

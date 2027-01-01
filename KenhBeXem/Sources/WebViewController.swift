@@ -1,3 +1,4 @@
+import MediaPlayer
 import UIKit
 import UniformTypeIdentifiers
 import WebKit
@@ -26,6 +27,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var hasFinishedInitialLoad = false
     private var loadFallbackStage = 0
     private var loadWatchdogWorkItem: DispatchWorkItem?
+    // v37: Background audio & local (non-HDMI) native Kid timer watchdog
+    private var isBackgroundAudioAllowed = false
+    private var isMediaSuspendedByLocalTimer = false
+    private var bgAudioNudgeWorkItems: [DispatchWorkItem] = []
+    private var localKidDeadlineEpochMs: Double = 0
+    private var localKidWatchdogTimer: DispatchSourceTimer?
+    private var localTimeUpBgTaskId: UIBackgroundTaskIdentifier = .invalid
+    private var localTimeUpBgEndWorkItem: DispatchWorkItem?
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -36,11 +45,15 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 15.0/255.0, green: 36.0/255.0, blue: 56.0/255.0, alpha: 1.0)
         ExternalDisplayManager.shared.ipadController = self
+        setupRemoteCommandCenter()
         setupAndLoadWebView()
     }
 
     deinit {
         loadWatchdogWorkItem?.cancel()
+        cancelBackgroundAudioNudges()
+        cancelLocalKidWatchdogTimer()
+        endBriefLocalTimeUpBgTask()
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "nativeBridge")
         UIApplication.shared.isIdleTimerDisabled = false
     }
@@ -54,7 +67,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
             window.__KENH_BE_XEM_IS_IPAD__ = \(isPadFlag);
-            window.__KENH_BE_XEM_APP_VERSION__ = '36';
+            window.__KENH_BE_XEM_APP_VERSION__ = '37';
             window.__KENH_BE_XEM_LAUNCH_ID__ = '\(Self.processLaunchId)';
             """,
             injectionTime: .atDocumentStart,
@@ -178,6 +191,224 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         webView.load(req)
     }
 
+    // MARK: - v37: Background Audio, Lock Screen Now Playing & Local Kid Timer Watchdog
+
+    private func setupRemoteCommandCenter() {
+        let center = MPRemoteCommandCenter.shared()
+
+        center.playCommand.isEnabled = true
+        center.playCommand.addTarget { [weak self] _ in
+            AppDelegate.ensureAudioSessionActive()
+            self?.dispatchJS(functionName: "__onNativeRemoteCommand", payload: ["cmd": "play"])
+            return .success
+        }
+
+        center.pauseCommand.isEnabled = true
+        center.pauseCommand.addTarget { [weak self] _ in
+            self?.dispatchJS(functionName: "__onNativeRemoteCommand", payload: ["cmd": "pause"])
+            return .success
+        }
+
+        center.togglePlayPauseCommand.isEnabled = true
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            AppDelegate.ensureAudioSessionActive()
+            self?.dispatchJS(functionName: "__onNativeRemoteCommand", payload: ["cmd": "toggle"])
+            return .success
+        }
+
+        center.nextTrackCommand.isEnabled = true
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            self?.dispatchJS(functionName: "__onNativeRemoteCommand", payload: ["cmd": "next"])
+            return .success
+        }
+
+        center.previousTrackCommand.isEnabled = true
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            self?.dispatchJS(functionName: "__onNativeRemoteCommand", payload: ["cmd": "prev"])
+            return .success
+        }
+
+        center.changePlaybackPositionCommand.isEnabled = true
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let posEvent = event as? MPChangePlaybackPositionCommandEvent else {
+                return .commandFailed
+            }
+            self?.dispatchJS(functionName: "__onNativeRemoteCommand", payload: [
+                "cmd": "seek",
+                "position": posEvent.positionTime
+            ])
+            return .success
+        }
+    }
+
+    private func updateNowPlayingInfo(_ body: [String: Any]) {
+        let block: () -> Void = { [weak self] in
+            guard let self = self else { return }
+            let active = (body["active"] as? Bool) ?? false
+            if !active {
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+                return
+            }
+            if let allowBg = body["bgAudioAllowed"] as? Bool {
+                self.isBackgroundAudioAllowed = allowBg
+            }
+            let title = (body["title"] as? String) ?? "Kênh Bé Xem"
+            let channel = (body["channel"] as? String) ?? "Kênh Bé Xem"
+            let duration = (body["duration"] as? NSNumber)?.doubleValue ?? 0
+            let currentTime = (body["currentTime"] as? NSNumber)?.doubleValue ?? 0
+            let playing = (body["playing"] as? Bool) ?? false
+
+            var info: [String: Any] = [
+                MPMediaItemPropertyTitle: title,
+                MPMediaItemPropertyArtist: channel,
+                MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
+                MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0
+            ]
+            if duration > 0 {
+                info[MPMediaItemPropertyPlaybackDuration] = duration
+            }
+            if currentTime >= 0 {
+                info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = currentTime
+            }
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
+    }
+
+    private func cancelBackgroundAudioNudges() {
+        bgAudioNudgeWorkItems.forEach { $0.cancel() }
+        bgAudioNudgeWorkItems.removeAll()
+    }
+
+    private func scheduleBackgroundAudioNudges() {
+        cancelBackgroundAudioNudges()
+        let delays: [TimeInterval] = [0.18, 0.55, 1.15]
+        for delay in delays {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self = self,
+                      self.isBackgroundAudioAllowed,
+                      !self.isMediaSuspendedByLocalTimer,
+                      !ExternalDisplayManager.shared.isConnected,
+                      let wv = self.webView else {
+                    return
+                }
+                AppDelegate.ensureAudioSessionActive()
+                let js = "if (window.__kbxEnsureBackgroundAudioPlaying) { window.__kbxEnsureBackgroundAudioPlaying(); }"
+                wv.evaluateJavaScript(js, completionHandler: nil)
+            }
+            bgAudioNudgeWorkItems.append(work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        }
+    }
+
+    private func cancelLocalKidWatchdogTimer() {
+        localKidWatchdogTimer?.cancel()
+        localKidWatchdogTimer = nil
+    }
+
+    private func endBriefLocalTimeUpBgTask() {
+        localTimeUpBgEndWorkItem?.cancel()
+        localTimeUpBgEndWorkItem = nil
+        if localTimeUpBgTaskId != .invalid {
+            let id = localTimeUpBgTaskId
+            localTimeUpBgTaskId = .invalid
+            UIApplication.shared.endBackgroundTask(id)
+        }
+    }
+
+    private func beginBriefLocalTimeUpBgTask() {
+        endBriefLocalTimeUpBgTask()
+        let taskId = UIApplication.shared.beginBackgroundTask(withName: "KenhBeXem-LocalBgAudioTimeUp") { [weak self] in
+            self?.endBriefLocalTimeUpBgTask()
+        }
+        guard taskId != .invalid else { return }
+        localTimeUpBgTaskId = taskId
+        let work = DispatchWorkItem { [weak self] in
+            self?.endBriefLocalTimeUpBgTask()
+        }
+        localTimeUpBgEndWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: work)
+    }
+
+    private func triggerLocalKidTimerExpired() {
+        beginBriefLocalTimeUpBgTask()
+        cancelBackgroundAudioNudges()
+        cancelLocalKidWatchdogTimer()
+        localKidDeadlineEpochMs = 0
+        isMediaSuspendedByLocalTimer = true
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+
+        if let wv = self.webView {
+            if #available(iOS 15.0, *) {
+                // Always pass non-nil {} completionHandlers to avoid iOS 15-17 WebKit NULL block crash
+                wv.pauseAllMediaPlayback(completionHandler: {})
+                wv.setAllMediaPlaybackSuspended(true, completionHandler: {})
+            }
+        }
+        dispatchJS(functionName: "__onLocalNativeTimerExpired", payload: [:])
+    }
+
+    private func updateLocalKidTimerDeadline(ms: Double, unlock: Bool) {
+        let block: () -> Void = { [weak self] in
+            guard let self = self else { return }
+            if unlock || ms > Date().timeIntervalSince1970 * 1000.0 {
+                if self.isMediaSuspendedByLocalTimer {
+                    self.isMediaSuspendedByLocalTimer = false
+                    if let wv = self.webView {
+                        if #available(iOS 15.0, *) {
+                            wv.setAllMediaPlaybackSuspended(false, completionHandler: {})
+                        }
+                    }
+                }
+            }
+            if ms <= 0 {
+                self.cancelLocalKidWatchdogTimer()
+                self.localKidDeadlineEpochMs = 0
+                return
+            }
+            self.localKidDeadlineEpochMs = ms
+            let nowMs = Date().timeIntervalSince1970 * 1000.0
+            if nowMs >= ms {
+                if !ExternalDisplayManager.shared.isConnected {
+                    self.triggerLocalKidTimerExpired()
+                }
+                return
+            }
+            if self.localKidWatchdogTimer == nil {
+                let timer = DispatchSource.makeTimerSource(queue: .main)
+                timer.schedule(deadline: .now() + 0.5, repeating: 0.5, leeway: .milliseconds(150))
+                timer.setEventHandler { [weak self] in
+                    guard let self = self else { return }
+                    guard self.localKidDeadlineEpochMs > 0 else {
+                        self.cancelLocalKidWatchdogTimer()
+                        return
+                    }
+                    if ExternalDisplayManager.shared.isConnected {
+                        // HDMI ExternalDisplayManager owns the TV timer watchdog when HDMI is plugged in
+                        return
+                    }
+                    let curMs = Date().timeIntervalSince1970 * 1000.0
+                    if curMs >= self.localKidDeadlineEpochMs {
+                        self.triggerLocalKidTimerExpired()
+                    }
+                }
+                self.localKidWatchdogTimer = timer
+                timer.resume()
+            }
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
+    }
+
+    func prepareForBackgroundTransition() {
+        let block: () -> Void = { [weak self] in
+            guard let self = self else { return }
+            if self.isBackgroundAudioAllowed || ExternalDisplayManager.shared.isConnected {
+                AppDelegate.ensureAudioSessionActive()
+            }
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
+    }
+
     func notifyExternalDisplayChanged(connected: Bool) {
         let block: () -> Void = { [weak self] in
             guard let self = self, let wv = self.webView else { return }
@@ -190,8 +421,21 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func notifyAppLifecycle(event: String) {
         let block: () -> Void = { [weak self] in
             guard let self = self, let wv = self.webView else { return }
+            if event == "background" {
+                if self.isBackgroundAudioAllowed && !self.isMediaSuspendedByLocalTimer && !ExternalDisplayManager.shared.isConnected {
+                    AppDelegate.ensureAudioSessionActive()
+                }
+            } else if event == "foreground" || event == "active" {
+                self.cancelBackgroundAudioNudges()
+            }
             let js = "if (window.__onAppLifecycle) { window.__onAppLifecycle('\(event)'); }"
             wv.evaluateJavaScript(js, completionHandler: nil)
+            if event == "background",
+               self.isBackgroundAudioAllowed,
+               !self.isMediaSuspendedByLocalTimer,
+               !ExternalDisplayManager.shared.isConnected {
+                self.scheduleBackgroundAudioNudges()
+            }
         }
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
@@ -236,12 +480,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v36-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v37-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
         case "exportFullZipBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v36-full-backup.zip"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v37-full-backup.zip"
             let backupJson = (body["backupJson"] as? String) ?? "{}"
             let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
             exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)
@@ -257,6 +501,22 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "setIdleTimer":
             let disabled = (body["disabled"] as? Bool) ?? false
             UIApplication.shared.isIdleTimerDisabled = disabled
+
+        case "setBackgroundAudioMode":
+            isBackgroundAudioAllowed = (body["enabled"] as? Bool) ?? false
+            if isBackgroundAudioAllowed {
+                AppDelegate.ensureAudioSessionActive()
+            } else {
+                cancelBackgroundAudioNudges()
+            }
+
+        case "updateNowPlaying":
+            updateNowPlayingInfo(body)
+
+        case "syncLocalKidTimer":
+            let ms = (body["deadlineMs"] as? NSNumber)?.doubleValue ?? 0
+            let unlock = (body["unlock"] as? Bool) ?? false
+            updateLocalKidTimerDeadline(ms: ms, unlock: unlock)
 
         case "tvCommand":
             if let payload = body["payload"] as? [String: Any] {
