@@ -34,7 +34,24 @@
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>localhost</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+				<key>NSIncludesSubdomains</key>
+				<true/>
+			</dict>
+			<key>127.0.0.1</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Kênh Bé Xem sử dụng máy chủ nội bộ ngay trên thiết bị để phát video YouTube ổn định và video offline.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Kênh Bé Xem cần quyền truy cập Thư viện ảnh để bố mẹ chọn video offline và ảnh bìa cho bé.</string>
 	<key>UIApplicationSceneManifest</key>

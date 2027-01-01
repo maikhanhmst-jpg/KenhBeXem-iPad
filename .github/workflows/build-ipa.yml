@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v35.ipa
+          rm -rf Payload KenhBeXem-v36.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v35.ipa Payload
-          ls -lh KenhBeXem-v35.ipa
+          zip -qry KenhBeXem-v36.ipa Payload
+          ls -lh KenhBeXem-v36.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v35-IPA
-          path: KenhBeXem-v35.ipa
+          name: KenhBeXem-v36-IPA
+          path: KenhBeXem-v36.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v35-latest"
+          TAG="v36-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v35.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v36.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v35.ipa \
-              --title "Kênh Bé Xem v35 (iPad/iPhone TrollStore)" \
-              --notes "Bản v35: Sửa triệt để lỗi văng app khi hết giờ lúc khóa màn hình iPad xuất HDMI ra TV (sửa lỗi WebKit EXC_BAD_ACCESS do truyền completionHandler nil cho closeAllMediaPresentations/setAllMediaPlaybackSuspended bằng closure rỗng {}; bỏ CATransaction.flush() trong nền, dựng sẵn lớp overlay UIKit ở alpha 0; bổ sung UIBackgroundTask ngắn ~2.5s để TV kịp hiển thị màn hình Hết giờ xem rồi! và iPad lưu trạng thái khóa trước khi ngủ). Giữ trọn bộ tính năng v34 (nhập PIN Đề xuất ngay trong Player, sắp xếp thẻ lọc Kiểu 1 cho cả 2 Kênh)."
+            gh release create "$TAG" KenhBeXem-v36.ipa \
+              --title "Kênh Bé Xem v36 (iPad/iPhone TrollStore)" \
+              --notes "Bản v36: Sửa triệt để lỗi màn hình đen khi mở app trên iPhone 7 Plus / iOS 15.8.8 (sửa bộ lọc IPv6 loopback ::1%lo0 trong LocalWebServer, ưu tiên giao diện .loopback & xử lý trạng thái .waiting/timeout trên iOS 15, bổ sung cơ chế tự chuyển 127.0.0.1 và nạp trực tiếp HTML dự phòng khi tải trang lỗi, cấu hình ATS localhost/127.0.0.1 rõ ràng). Giữ nguyên toàn bộ tính năng v35 (sửa lỗi crash HDMI khóa màn hình iPad, nhập PIN Đề xuất ngay trong Player, thẻ lọc Kiểu 1 cho cả 2 Kênh)."
           fi

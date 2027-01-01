@@ -281,13 +281,22 @@ enum YouTubeAdBlocker {
             guard !isCompiling else { return }
             isCompiling = true
 
+            var didFinish = false
             let finish: (WKContentRuleList?) -> Void = { list in
                 DispatchQueue.main.async {
+                    guard !didFinish else { return }
+                    didFinish = true
                     self.cachedRuleList = list
                     self.isCompiling = false
                     let callbacks = self.pendingCompletions
                     self.pendingCompletions.removeAll()
                     callbacks.forEach { $0(list) }
+                }
+            }
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                if !didFinish {
+                    finish(nil)
                 }
             }
 

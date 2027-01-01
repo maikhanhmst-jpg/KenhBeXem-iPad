@@ -17,14 +17,23 @@ final class LocalWebServer {
     private var htmlData: Data = Data()
     private var tvHtmlData: Data = Data()
     private var readyCallbacks: [(URL) -> Void] = []
+    private var waitingFallbackWorkItem: DispatchWorkItem?
 
     /// Use `localhost` (not raw IP `127.0.0.1`) so YouTube embeds accept the Referer header and avoid Error 150.
     var baseURL: URL {
         URL(string: "http://localhost:\(currentPort)/")!
     }
 
+    var ipBaseURL: URL {
+        URL(string: "http://127.0.0.1:\(currentPort)/")!
+    }
+
     var tvURL: URL {
         URL(string: "http://localhost:\(currentPort)/tv.html")!
+    }
+
+    var bundledIndexHTMLString: String {
+        String(data: htmlData, encoding: .utf8) ?? ""
     }
 
     private init() {
@@ -36,7 +45,7 @@ final class LocalWebServer {
            let data = try? Data(contentsOf: url) {
             htmlData = data
         } else {
-            let fallback = "<!doctype html><html><body style='background:#000;color:#fff;font-family:-apple-system;padding:40px'><h2>Không tìm thấy index.html trong gói ứng dụng.</h2></body></html>"
+            let fallback = "<!doctype html><html><body style='background:#0F2438;color:#fff;font-family:-apple-system;padding:40px'><h2>Không tìm thấy index.html trong gói ứng dụng.</h2></body></html>"
             htmlData = Data(fallback.utf8)
         }
 
@@ -59,7 +68,12 @@ final class LocalWebServer {
             }
             self.readyCallbacks.append(completion)
             if self.listener == nil {
-                self.startListening(portIndex: 0)
+                self.startListening(portIndex: 0, loopbackOnly: true)
+            }
+            // Safety deadline so iOS 15 Local Network / NWListener quirks can never deadlock startup
+            self.queue.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                guard let self = self, !self.readyCallbacks.isEmpty else { return }
+                self.notifyReady(with: self.baseURL)
             }
         }
     }
@@ -68,15 +82,30 @@ final class LocalWebServer {
         queue.async { [weak self] in
             guard let self = self else { return }
             if self.listener == nil || !self.isReady {
+                self.waitingFallbackWorkItem?.cancel()
+                self.waitingFallbackWorkItem = nil
                 self.listener?.cancel()
                 self.listener = nil
                 self.isReady = false
-                self.startListening(portIndex: 0)
+                self.startListening(portIndex: 0, loopbackOnly: true)
             }
         }
     }
 
-    private func startListening(portIndex: Int) {
+    private func retryNextListener(portIndex: Int, loopbackOnly: Bool) {
+        waitingFallbackWorkItem?.cancel()
+        waitingFallbackWorkItem = nil
+        if loopbackOnly {
+            // Fall back to wildcard TCP listener on same port if .loopback interface binding is rejected
+            startListening(portIndex: portIndex, loopbackOnly: false)
+        } else if portIndex + 1 < preferredPorts.count {
+            startListening(portIndex: portIndex + 1, loopbackOnly: true)
+        } else {
+            notifyReady(with: baseURL)
+        }
+    }
+
+    private func startListening(portIndex: Int, loopbackOnly: Bool) {
         let portValue: UInt16 = portIndex < preferredPorts.count ? preferredPorts[portIndex] : 0
         guard let nwPort = NWEndpoint.Port(rawValue: portValue) else {
             notifyReady(with: baseURL)
@@ -85,29 +114,43 @@ final class LocalWebServer {
 
         let params = NWParameters.tcp
         params.allowLocalEndpointReuse = true
+        if loopbackOnly {
+            params.requiredInterfaceType = .loopback
+        }
 
         do {
             let newListener = try NWListener(using: params, on: nwPort)
             self.listener = newListener
 
             newListener.stateUpdateHandler = { [weak self] state in
-                guard let self = self else { return }
+                guard let self = self, self.listener === newListener else { return }
                 switch state {
                 case .ready:
+                    self.waitingFallbackWorkItem?.cancel()
+                    self.waitingFallbackWorkItem = nil
                     if let assigned = newListener.port?.rawValue, assigned > 0 {
                         self.currentPort = assigned
                     }
                     self.isReady = true
                     self.notifyReady(with: self.baseURL)
+                case .waiting:
+                    // On iOS 15, NWListener may stall in .waiting; recover after 0.6s instead of hanging black
+                    self.waitingFallbackWorkItem?.cancel()
+                    let work = DispatchWorkItem { [weak self] in
+                        guard let self = self, self.listener === newListener, !self.isReady else { return }
+                        newListener.cancel()
+                        self.listener = nil
+                        self.retryNextListener(portIndex: portIndex, loopbackOnly: loopbackOnly)
+                    }
+                    self.waitingFallbackWorkItem = work
+                    self.queue.asyncAfter(deadline: .now() + 0.6, execute: work)
                 case .failed:
+                    self.waitingFallbackWorkItem?.cancel()
+                    self.waitingFallbackWorkItem = nil
                     self.isReady = false
                     newListener.cancel()
                     self.listener = nil
-                    if portIndex + 1 < self.preferredPorts.count {
-                        self.startListening(portIndex: portIndex + 1)
-                    } else {
-                        self.notifyReady(with: self.baseURL)
-                    }
+                    self.retryNextListener(portIndex: portIndex, loopbackOnly: loopbackOnly)
                 case .cancelled:
                     self.isReady = false
                 default:
@@ -121,11 +164,7 @@ final class LocalWebServer {
 
             newListener.start(queue: queue)
         } catch {
-            if portIndex + 1 < preferredPorts.count {
-                startListening(portIndex: portIndex + 1)
-            } else {
-                notifyReady(with: baseURL)
-            }
+            retryNextListener(portIndex: portIndex, loopbackOnly: loopbackOnly)
         }
     }
 
@@ -140,8 +179,21 @@ final class LocalWebServer {
     private func isLoopbackConnection(_ connection: NWConnection) -> Bool {
         switch connection.endpoint {
         case .hostPort(let host, _):
-            let raw = "\(host)".lowercased()
-            return raw.contains("127.0.0.1") || raw == "::1" || raw.contains("localhost") || raw.contains("::ffff:127.0.0.1")
+            switch host {
+            case .ipv4(let addr):
+                let s = "\(addr)".lowercased()
+                return s.hasPrefix("127.") || s.contains("127.0.0.1")
+            case .ipv6(let addr):
+                // On iOS 15, IPv6 loopback often includes interface scope suffix (`::1%lo0`)
+                let s = "\(addr)".lowercased()
+                return s.hasPrefix("::1") || s.contains("::1") || s.contains("127.0.0.1") || s.contains("0:0:0:0:0:0:0:1")
+            case .name(let name, _):
+                let s = name.lowercased()
+                return s == "localhost" || s.hasPrefix("127.") || s.hasPrefix("::1")
+            @unknown default:
+                let raw = "\(host)".lowercased()
+                return raw.contains("127.0.0.1") || raw.contains("::1") || raw.contains("localhost")
+            }
         default:
             return true
         }

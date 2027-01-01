@@ -13,7 +13,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         let vc = WebViewController()
         let window = UIWindow(windowScene: windowScene)
-        window.backgroundColor = .black
+        window.frame = windowScene.coordinateSpace.bounds
+        window.backgroundColor = UIColor(red: 15.0/255.0, green: 36.0/255.0, blue: 56.0/255.0, alpha: 1.0)
         window.rootViewController = vc
         self.rootWebVC = vc
         self.window = window

@@ -21,7 +21,11 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIDocumentPickerDelegate {
     private static let processLaunchId = UUID().uuidString
     private var webView: WKWebView!
+    private var bootSpinner: UIActivityIndicatorView?
     private var hasLoadedApp = false
+    private var hasFinishedInitialLoad = false
+    private var loadFallbackStage = 0
+    private var loadWatchdogWorkItem: DispatchWorkItem?
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -30,12 +34,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .black
+        view.backgroundColor = UIColor(red: 15.0/255.0, green: 36.0/255.0, blue: 56.0/255.0, alpha: 1.0)
         ExternalDisplayManager.shared.ipadController = self
         setupAndLoadWebView()
     }
 
     deinit {
+        loadWatchdogWorkItem?.cancel()
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "nativeBridge")
         UIApplication.shared.isIdleTimerDisabled = false
     }
@@ -49,7 +54,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
             window.__KENH_BE_XEM_IS_IPAD__ = \(isPadFlag);
-            window.__KENH_BE_XEM_APP_VERSION__ = '35';
+            window.__KENH_BE_XEM_APP_VERSION__ = '36';
             window.__KENH_BE_XEM_LAUNCH_ID__ = '\(Self.processLaunchId)';
             """,
             injectionTime: .atDocumentStart,
@@ -77,13 +82,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.defaultWebpagePreferences.preferredContentMode = .recommended
 
-        let wv = WKWebView(frame: view.bounds, configuration: config)
-        wv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        let wv = WKWebView(frame: .zero, configuration: config)
+        wv.translatesAutoresizingMaskIntoConstraints = false
         wv.navigationDelegate = self
         wv.uiDelegate = self
         wv.isOpaque = false
-        wv.backgroundColor = .black
-        wv.scrollView.backgroundColor = .black
+        wv.backgroundColor = .clear
+        wv.scrollView.backgroundColor = .clear
         wv.scrollView.bounces = false
         wv.scrollView.alwaysBounceVertical = false
         wv.scrollView.alwaysBounceHorizontal = false
@@ -92,7 +97,25 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         wv.allowsLinkPreview = false
 
         view.addSubview(wv)
+        NSLayoutConstraint.activate([
+            wv.topAnchor.constraint(equalTo: view.topAnchor),
+            wv.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            wv.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            wv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
         self.webView = wv
+
+        let spinner = UIActivityIndicatorView(style: .large)
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        spinner.color = .white
+        spinner.hidesWhenStopped = true
+        spinner.startAnimating()
+        view.addSubview(spinner)
+        NSLayoutConstraint.activate([
+            spinner.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            spinner.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+        ])
+        self.bootSpinner = spinner
 
         // Compile Layer 1 WKContentRuleList and boot loopback server before initial load
         let group = DispatchGroup()
@@ -116,12 +139,41 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             if let rules = compiledRules {
                 self.webView.configuration.userContentController.add(rules)
             }
+            self.loadFallbackStage = 0
             self.loadApp(url: serverURL)
+        }
+    }
+
+    private func scheduleLoadWatchdog() {
+        loadWatchdogWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, !self.hasFinishedInitialLoad else { return }
+            self.advanceLoadFallback()
+        }
+        loadWatchdogWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: work)
+    }
+
+    private func advanceLoadFallback() {
+        guard !hasFinishedInitialLoad else { return }
+        loadFallbackStage += 1
+        if loadFallbackStage == 1 {
+            // Stage 1: Restart loopback server & retry via explicit IPv4 127.0.0.1 (bypasses iOS 15 IPv6 localhost quirks)
+            LocalWebServer.shared.ensureRunning()
+            scheduleLoadWatchdog()
+            let req = URLRequest(url: LocalWebServer.shared.ipBaseURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+            webView.load(req)
+        } else if loadFallbackStage == 2 {
+            // Stage 2: Load bundled HTML directly with localhost baseURL so UI always renders instead of black screen
+            loadWatchdogWorkItem?.cancel()
+            loadWatchdogWorkItem = nil
+            webView.loadHTMLString(LocalWebServer.shared.bundledIndexHTMLString, baseURL: LocalWebServer.shared.baseURL)
         }
     }
 
     private func loadApp(url: URL) {
         hasLoadedApp = true
+        scheduleLoadWatchdog()
         let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         webView.load(req)
     }
@@ -184,12 +236,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v35-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v36-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
         case "exportFullZipBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v35-full-backup.zip"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v36-full-backup.zip"
             let backupJson = (body["backupJson"] as? String) ?? "{}"
             let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
             exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)
@@ -409,9 +461,41 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         decisionHandler(isAllowed ? .allow : .cancel)
     }
 
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        hasFinishedInitialLoad = true
+        loadWatchdogWorkItem?.cancel()
+        loadWatchdogWorkItem = nil
+        bootSpinner?.stopAnimating()
+        bootSpinner?.removeFromSuperview()
+        bootSpinner = nil
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let nsErr = error as NSError
+        // Ignore benign cancellation errors triggered by starting a newer navigation
+        if nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled {
+            return
+        }
+        if !hasFinishedInitialLoad {
+            advanceLoadFallback()
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        let nsErr = error as NSError
+        if nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled {
+            return
+        }
+        if !hasFinishedInitialLoad {
+            advanceLoadFallback()
+        }
+    }
+
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         LocalWebServer.shared.ensureRunning()
         if hasLoadedApp {
+            hasFinishedInitialLoad = false
+            loadFallbackStage = 0
             loadApp(url: LocalWebServer.shared.baseURL)
         }
     }
