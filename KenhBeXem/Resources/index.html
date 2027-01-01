@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v40)</title>
+  <title>Kênh Bé Xem (v41)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1515,6 +1515,53 @@
       flex-shrink: 0;
     }
 
+    .qp-hls-toggle {
+      margin-top: 4px;
+      width: 100%;
+      border: 1px dashed rgba(125, 211, 252, 0.5);
+      background: rgba(14, 165, 233, 0.14);
+      color: #E0F2FE;
+      border-radius: 11px;
+      padding: 8px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .qp-hls-toggle.is-off {
+      border-color: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.82);
+    }
+    .qp-hls-pill {
+      font-size: 11px;
+      font-weight: 900;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.28);
+      color: #6EE7B7;
+      border: 1px solid rgba(110, 231, 183, 0.45);
+      flex-shrink: 0;
+    }
+    .qp-hls-toggle.is-off .qp-hls-pill {
+      background: rgba(148, 163, 184, 0.2);
+      color: #CBD5E1;
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+    .qp-note {
+      margin-top: 3px;
+      padding: 6px 9px;
+      border-radius: 9px;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.32);
+      color: #FDE68A;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
     /* v40: Thanh điều khiển 1 dòng gọn gàng trên iPad ngang ngay cả khi mở cột danh sách video bên cạnh */
     @media (min-width: 960px) {
       .controls-row {
@@ -2474,7 +2521,15 @@
       background: rgba(22, 163, 74, 0.9);
     }
 
-    /* ==================== v31: THUMB WATCH PROGRESS, VIEWS/DATE & FLUSH-TOP TIMER ==================== */
+    /* ==================== v31/v41: THUMB WATCH PROGRESS, VIEWS/DATE & FLUSH-TOP TIMER ==================== */
+    html.is-native-app #hudTimerSafeHeader {
+      padding-bottom: 2px;
+      padding-left: 0px;
+      padding-right: 0px;
+    }
+    html.is-native-app #hudTimerProgressTrack {
+      border-radius: 0;
+    }
     html.is-ipad-native #hudTimerSafeHeader {
       padding-top: 0px !important;
       padding-bottom: 2px;
@@ -3337,7 +3392,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v40</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v41</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -3564,7 +3619,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v40 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v41 • Lưu cục bộ trên thiết bị</p>
         </div>
         <div class="parent-header-actions">
           <button id="btnReturnParentHome" type="button" class="btn btn-return-home btn-return-parent" onclick="openParentWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Bố Mẹ</span></button>
@@ -4115,9 +4170,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v40';
+    const STORAGE_KEY = 'kenh_be_xem_state_v41';
     const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v40',
       'kenh_be_xem_state_v39',
       'kenh_be_xem_state_v38',
       'kenh_be_xem_state_v37',
@@ -4169,6 +4225,7 @@
         pin: DEFAULT_PIN,
         autoPlayNext: true,
         ytQualityPref: 'auto',
+        iphoneHlsHd: true,
         bgAudioParent: true,
         bgAudioKid: false,
         timerLimitMin: DEFAULT_TIMER_MIN,
@@ -4222,6 +4279,10 @@
     const activeChannelByAudience = { kid: 'ALL', parent: 'ALL' };
     let activeChannel = 'ALL';
     let currentPlayingItem = null;
+    // v41: iPhone HLS HD playback state (native HTML5 <video> playing synthesized .m3u8 for 720p/1080p on iOS < 17.1)
+    let isPlayingYtHls = false;
+    let ytHlsResolveToken = 0;
+    let ytHlsWatchdogTimer = null;
     // v30: YouTube Discover + Search state (PIN-locked in Kid Mode, unlocked in Parent Watch Mode)
     let kidDiscoverUnlocked = false;
     const discoverState = {
@@ -4782,6 +4843,7 @@
           pin: pin,
           autoPlayNext: typeof parsed.autoPlayNext === 'boolean' ? parsed.autoPlayNext : true,
           ytQualityPref: ytQualityPref,
+          iphoneHlsHd: typeof parsed.iphoneHlsHd === 'boolean' ? parsed.iphoneHlsHd : true,
           bgAudioParent: typeof parsed.bgAudioParent === 'boolean' ? parsed.bgAudioParent : true,
           bgAudioKid: typeof parsed.bgAudioKid === 'boolean' ? parsed.bgAudioKid : false,
           timerLimitMin: timerLimitMin,
@@ -5564,8 +5626,8 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Kênh Bố Mẹ <span class="v-badge">v40</span>'
-          : 'Kênh Của Bé <span class="v-badge">v40</span>';
+          ? 'Kênh Bố Mẹ <span class="v-badge">v41</span>'
+          : 'Kênh Của Bé <span class="v-badge">v41</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
@@ -6312,7 +6374,9 @@
         modal.style.setProperty('--player-safe-top', '0px');
         return;
       }
-      const minIosSafe = isNativeApp() ? 10 : (isIosDevice() ? 24 : 0);
+      // v41: Không ép sàn 10px trên iPhone Native (iPhone 7 Plus không tai thỏ sẽ sát mép 0px cả dọc lẫn ngang;
+      // iPhone XS Max dọc vẫn tự giữ khoảng tránh tai thỏ từ safeAreaProbe env(safe-area-inset-top), xoay ngang = 0px)
+      const minIosSafe = isNativeApp() ? 0 : (isIosDevice() ? 24 : 0);
       if (resetForOrientation) {
         lockedPlayerSafeTop = minIosSafe;
       }
@@ -7020,8 +7084,12 @@
     };
 
     // ==================== FULLSCREEN PLAYER ====================
-    function isCurrentLocal() {
+    function isCurrentOfflineFile() {
       return Boolean(currentPlayingItem && currentPlayingItem.type === 'local');
+    }
+
+    function isCurrentLocal() {
+      return Boolean(currentPlayingItem && (currentPlayingItem.type === 'local' || isPlayingYtHls));
     }
 
     function setPlayerBackdrop(active) {
@@ -7120,6 +7188,10 @@
     function stopLocalPlayersOnly() {
       stopSeekPolling();
       clearTimeout(autoPlayCheckTimer);
+      clearTimeout(ytHlsWatchdogTimer);
+      ytHlsWatchdogTimer = null;
+      ytHlsResolveToken++;
+      isPlayingYtHls = false;
       if (ytPlayer && ytPlayerReady) {
         try {
           if (ytPlayer.pauseVideo) ytPlayer.pauseVideo();
@@ -7264,6 +7336,7 @@
       const botHud = document.getElementById('playerBottomHud');
       if (topHud) topHud.classList.remove('hud-hidden');
       if (botHud) botHud.classList.remove('hud-hidden');
+      if (isNativeApp()) postNativeMessage({ action: 'queryVolume' });
       clearTimeout(hudHideTimer);
       if (autoHide && !isScrubbing && !isQualityPopoverOpen) {
         hudHideTimer = setTimeout(function () {
@@ -7600,11 +7673,43 @@
         btn.setAttribute('aria-expanded', isQualityPopoverOpen ? 'true' : 'false');
       }
       if (livePill) {
+        const modePrefix = isPlayingYtHls ? 'Đang phát HLS: ' : 'Đang phát: ';
         if (live) {
-          livePill.textContent = 'Đang phát: ' + live;
+          livePill.textContent = modePrefix + live;
         } else {
-          livePill.textContent = pref === 'auto' ? 'Ưu tiên cao nhất' : (qualityIdToShortLabel(pref) || 'Auto');
+          livePill.textContent = isPlayingYtHls
+            ? 'Đang tải HLS HD...'
+            : (pref === 'auto' ? 'Ưu tiên cao nhất' : (qualityIdToShortLabel(pref) || 'Auto'));
         }
+      }
+    }
+
+    function isIphoneNativeApp() {
+      return Boolean(isNativeApp() && !isIpadNative());
+    }
+
+    function shouldUseIphoneHlsHd(item) {
+      if (!isIphoneNativeApp()) return false;
+      if (state.iphoneHlsHd === false) return false;
+      if (isExternalDisplayConnected) return false;
+      if (!item || item.type === 'local' || item.type === 'playlist' || !item.ytId) return false;
+      return true;
+    }
+
+    function toggleIphoneHlsHdMode() {
+      state.iphoneHlsHd = !(state.iphoneHlsHd !== false);
+      saveState();
+      closeQualityPopover();
+      const enabled = state.iphoneHlsHd !== false;
+      showToast(enabled ? '⚡ Đã bật chế độ HLS HD (720p/1080p) cho iPhone' : '📺 Đã chuyển về trình phát YouTube chuẩn');
+      if (currentPlayingItem && currentPlayingItem.type !== 'local' && currentPlayingItem.type !== 'playlist' && !isExternalDisplayConnected) {
+        const curSec = getLocalPlaybackSeconds();
+        const wasPaused = isLocalPlayerPaused();
+        localResumeStartSec = curSec > 1 ? Math.floor(curSec) : 0;
+        localResumeStartPaused = wasPaused && curSec > 1;
+        openPlayer(currentPlayingItem, { preserveResume: true, keepMinimized: isPlayerMinimized });
+      } else {
+        updateQualityButtonUI();
       }
     }
 
@@ -7619,7 +7724,7 @@
         if (!concreteAvail.length) return true;
         return concreteAvail.indexOf(opt.id) !== -1 || opt.id === pref;
       });
-      listEl.innerHTML = opts.map(function (opt) {
+      let html = opts.map(function (opt) {
         const isSel = opt.id === pref;
         return (
           '<button type="button" class="qp-opt' + (isSel ? ' active' : '') + '" role="menuitemradio" aria-checked="' + (isSel ? 'true' : 'false') + '" onclick="selectYouTubeQuality(\'' + opt.id + '\')">' +
@@ -7631,11 +7736,28 @@
           '</button>'
         );
       }).join('');
+
+      if (isIphoneNativeApp() && currentPlayingItem && currentPlayingItem.type !== 'playlist' && !isExternalDisplayConnected) {
+        const hlsOn = state.iphoneHlsHd !== false;
+        html +=
+          '<button type="button" id="qpHlsToggleBtn" class="qp-hls-toggle' + (hlsOn ? '' : ' is-off') + '" onclick="toggleIphoneHlsHdMode()">' +
+            '<span class="qp-opt-main">' +
+              '<span class="qp-opt-label">⚡ Chế độ HLS HD (720p/1080p)</span>' +
+              '<span class="qp-opt-sub">' + (hlsOn ? 'Vượt giới hạn 360p trên iPhone iOS 15–16' : 'Đang dùng khung YouTube chuẩn (có phụ đề)') + '</span>' +
+            '</span>' +
+            '<span class="qp-hls-pill">' + (hlsOn ? 'ĐANG BẬT' : 'ĐANG TẮT') + '</span>' +
+          '</button>';
+        if (!isPlayingYtHls && concreteAvail.length === 1 && concreteAvail[0] === 'medium') {
+          html += '<div class="qp-note">ℹ️ Trình phát YouTube nhúng trên iPhone iOS dưới 17.1 chỉ hỗ trợ 360p. Bật HLS HD ở trên để xem 720p/1080p.</div>';
+        }
+      }
+
+      listEl.innerHTML = html;
       updateQualityButtonUI();
     }
 
     function openQualityPopover() {
-      if (isCurrentLocal()) return;
+      if (isCurrentOfflineFile()) return;
       const pop = document.getElementById('qualityPopover');
       if (!pop) return;
       isQualityPopoverOpen = true;
@@ -7643,13 +7765,15 @@
       pop.classList.remove('hidden');
       updateQualityButtonUI();
       showHud(false);
-      // Request fresh quality info from YouTube iframe
-      try {
-        const iframe = document.querySelector('#ytPlayerContainer iframe');
-        if (iframe && iframe.contentWindow) {
-          iframe.contentWindow.postMessage({ __kbxCmd: 'queryYtQuality' }, '*');
-        }
-      } catch (e) {}
+      // Request fresh quality info from YouTube iframe when not using native HLS HD
+      if (!isPlayingYtHls) {
+        try {
+          const iframe = document.querySelector('#ytPlayerContainer iframe');
+          if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage({ __kbxCmd: 'queryYtQuality' }, '*');
+          }
+        } catch (e) {}
+      }
     }
 
     function closeQualityPopover() {
@@ -7666,7 +7790,7 @@
 
     function toggleQualityPopover(ev) {
       if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-      if (isCurrentLocal()) return;
+      if (isCurrentOfflineFile()) return;
       if (isQualityPopoverOpen) {
         closeQualityPopover();
         showHud(isPlayerCurrentlyPlaying());
@@ -7676,10 +7800,32 @@
     }
 
     function applyYouTubeQualityPreference(withRetry) {
-      if (isCurrentLocal()) return;
+      if (isCurrentOfflineFile()) return;
       const pref = normalizeYouTubeQualityPref(state.ytQualityPref);
       if (isExternalDisplayConnected) {
         sendTVCommand({ type: 'setQuality', quality: pref });
+        return;
+      }
+      // v41: In iPhone HLS HD mode, reload quality-filtered .m3u8 preserving exact timestamp & play/pause state
+      if (isPlayingYtHls && currentPlayingItem && currentPlayingItem.ytId) {
+        const vid = document.getElementById('localVideoEl');
+        if (vid) {
+          const curT = (isFinite(vid.currentTime) && vid.currentTime > 0.5) ? vid.currentTime : 0;
+          const wasPaused = Boolean(vid.paused && userPausedManually);
+          const nextUrl = '/api/yt/hls.m3u8?v=' + encodeURIComponent(currentPlayingItem.ytId) + '&q=' + encodeURIComponent(pref) + '&r=' + Date.now();
+          pendingLocalVideoSeekSec = curT;
+          ytQualityRuntime.current = pref === 'auto' ? '' : pref;
+          ytQualityRuntime.actualHeight = 0;
+          updateQualityButtonUI();
+          try {
+            vid.src = nextUrl;
+            vid.load();
+            if (!wasPaused) {
+              const p = vid.play();
+              if (p && typeof p.catch === 'function') p.catch(function () {});
+            }
+          } catch (e) {}
+        }
         return;
       }
       const sendOnce = function () {
@@ -7722,6 +7868,7 @@
       window.addEventListener('message', function (ev) {
         const d = ev && ev.data;
         if (!d || typeof d !== 'object' || d.__kbxEvt !== 'ytQualityInfo') return;
+        if (isPlayingYtHls) return;
         ytQualityRuntime = {
           videoId: typeof d.videoId === 'string' ? d.videoId : ytQualityRuntime.videoId,
           available: Array.isArray(d.available) ? d.available : ytQualityRuntime.available,
@@ -8751,12 +8898,32 @@
         }
       }
 
+      function syncHlsVideoHeight() {
+        if (!isPlayingYtHls) return;
+        clearTimeout(ytHlsWatchdogTimer);
+        ytHlsWatchdogTimer = null;
+        const h = Math.round(Number(vid.videoHeight) || 0);
+        if (h > 0 && h !== ytQualityRuntime.actualHeight) {
+          ytQualityRuntime.actualHeight = h;
+          updateQualityButtonUI();
+        }
+      }
+
       vid.addEventListener('loadedmetadata', function () {
         applyPendingLocalSeek();
         syncSeekUI(vid.currentTime, vid.duration);
+        syncHlsVideoHeight();
       });
       vid.addEventListener('canplay', function () {
         applyPendingLocalSeek();
+        syncHlsVideoHeight();
+      });
+      vid.addEventListener('resize', function () {
+        syncHlsVideoHeight();
+      });
+      vid.addEventListener('playing', function () {
+        if (!isCurrentLocal()) return;
+        syncHlsVideoHeight();
       });
       vid.addEventListener('timeupdate', function () {
         if (isCurrentLocal()) syncSeekUI(vid.currentTime, vid.duration);
@@ -8764,6 +8931,7 @@
       vid.addEventListener('play', function () {
         if (!isCurrentLocal()) return;
         applyPendingLocalSeek();
+        syncHlsVideoHeight();
         updatePlayPauseIcon(true);
         wtStartOrTick(false);
         setPausedOverlay(false);
@@ -8797,6 +8965,11 @@
       });
       vid.addEventListener('error', function () {
         if (!isCurrentLocal()) return;
+        if (isPlayingYtHls && currentPlayingItem) {
+          const curT = (isFinite(vid.currentTime) && vid.currentTime > 0.5) ? vid.currentTime : pendingLocalVideoSeekSec;
+          fallbackFromYtHlsToIframe(currentPlayingItem, curT, Boolean(userPausedManually));
+          return;
+        }
         showPlayerError('Không thể phát tệp video này (định dạng chưa hỗ trợ hoặc file đã bị xóa khỏi bộ nhớ thiết bị).');
       });
     }
@@ -9212,10 +9385,15 @@
       const ccBtn = document.getElementById('ccBtn');
       const qualityBtn = document.getElementById('qualityBtn');
       closeQualityPopover();
+      clearTimeout(ytHlsWatchdogTimer);
+      ytHlsWatchdogTimer = null;
+      ytHlsResolveToken++;
+      isPlayingYtHls = false;
       ytQualityRuntime = { videoId: item.ytId || '', available: [], current: '', actualHeight: 0 };
       if (qualityBtn) qualityBtn.classList.toggle('hidden', item.type === 'local');
       updateQualityButtonUI();
       updateVolumeControlsUI();
+      if (isNativeApp()) postNativeMessage({ action: 'queryVolume' });
 
       // v27/v29: Khi cắm HDMI ra Tivi -> chiếu toàn màn hình trên Tivi, khung video iPad giữ màu đen trơn
       if (isExternalDisplayConnected) {
@@ -9265,12 +9443,33 @@
         return;
       }
 
-      // YouTube video or playlist
+      // v41: On iPhone (iOS < 17.1 lacking MSE), play YouTube via native HLS HD (.m3u8) for 720p/1080p,
+      // automatically falling back to standard YouTube IFrame if HLS manifest is unavailable
+      if (shouldUseIphoneHlsHd(item)) {
+        const resumeSec = localResumeStartSec > 0 ? Math.floor(localResumeStartSec) : 0;
+        const startPaused = Boolean(localResumeStartPaused);
+        localResumeStartSec = 0;
+        localResumeStartPaused = false;
+        startYouTubeHlsHdPlayback(item, resumeSec, startPaused);
+        return;
+      }
+
+      startYouTubeIframePlayback(item);
+    }
+
+    function startYouTubeIframePlayback(item) {
+      if (!item) return;
+      const ytCont = document.getElementById('ytPlayerContainer');
+      const locCont = document.getElementById('localVideoContainer');
+      const ccBtn = document.getElementById('ccBtn');
+      isPlayingYtHls = false;
       releaseLocalVideo();
-      locCont.classList.add('hidden');
-      ytCont.classList.remove('hidden');
-      ccBtn.classList.remove('hidden');
-      ccBtn.classList.toggle('active', isCaptionsOn);
+      if (locCont) locCont.classList.add('hidden');
+      if (ytCont) ytCont.classList.remove('hidden');
+      if (ccBtn) {
+        ccBtn.classList.remove('hidden');
+        ccBtn.classList.toggle('active', isCaptionsOn);
+      }
 
       if (ytPlayer && ytPlayerReady && typeof ytPlayer.loadVideoById === 'function') {
         try {
@@ -9319,6 +9518,81 @@
       }
     }
 
+    function fallbackFromYtHlsToIframe(item, resumeSec, startPaused) {
+      clearTimeout(ytHlsWatchdogTimer);
+      ytHlsWatchdogTimer = null;
+      ytHlsResolveToken++;
+      isPlayingYtHls = false;
+      if (!item || !currentPlayingItem || currentPlayingItem.id !== item.id || isExternalDisplayConnected) return;
+      ytQualityRuntime = { videoId: item.ytId || '', available: [], current: '', actualHeight: 0 };
+      updateQualityButtonUI();
+      localResumeStartSec = Math.max(0, Math.floor(Number(resumeSec) || 0));
+      localResumeStartPaused = Boolean(startPaused);
+      startYouTubeIframePlayback(item);
+    }
+
+    function startYouTubeHlsHdPlayback(item, resumeSec, startPaused) {
+      const ytCont = document.getElementById('ytPlayerContainer');
+      const locCont = document.getElementById('localVideoContainer');
+      const ccBtn = document.getElementById('ccBtn');
+      if (ytPlayer && ytPlayerReady) {
+        try { ytPlayer.pauseVideo(); ytPlayer.stopVideo(); } catch (e) {}
+      }
+      releaseLocalVideo();
+      if (ytCont) ytCont.classList.add('hidden');
+      if (locCont) locCont.classList.remove('hidden');
+      if (ccBtn) ccBtn.classList.add('hidden');
+
+      isPlayingYtHls = true;
+      updateQualityButtonUI();
+      const token = ++ytHlsResolveToken;
+
+      clearTimeout(ytHlsWatchdogTimer);
+      ytHlsWatchdogTimer = setTimeout(function () {
+        if (token !== ytHlsResolveToken || !isPlayingYtHls || !currentPlayingItem || currentPlayingItem.id !== item.id) return;
+        fallbackFromYtHlsToIframe(item, resumeSec, startPaused);
+      }, 10500);
+
+      fetch('/api/yt/hls?v=' + encodeURIComponent(item.ytId), { cache: 'no-store' })
+        .then(function (r) { return r && r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (token !== ytHlsResolveToken || !currentPlayingItem || currentPlayingItem.id !== item.id || isExternalDisplayConnected) return;
+          if (!data || !data.ok || !data.masterEndpoint) {
+            fallbackFromYtHlsToIframe(item, resumeSec, startPaused);
+            return;
+          }
+          const availList = Array.isArray(data.available) ? data.available : [];
+          ytQualityRuntime = {
+            videoId: item.ytId,
+            available: ['auto'].concat(availList),
+            current: '',
+            actualHeight: 0
+          };
+          updateQualityButtonUI();
+          if (isQualityPopoverOpen) renderQualityPopoverOptions();
+
+          const pref = normalizeYouTubeQualityPref(state.ytQualityPref);
+          const hlsUrl = '/api/yt/hls.m3u8?v=' + encodeURIComponent(item.ytId) + '&q=' + encodeURIComponent(pref);
+          localResumeStartSec = Math.max(0, Number(resumeSec) || 0);
+          localResumeStartPaused = Boolean(startPaused);
+
+          clearTimeout(ytHlsWatchdogTimer);
+          ytHlsWatchdogTimer = setTimeout(function () {
+            if (token !== ytHlsResolveToken || !isPlayingYtHls || !currentPlayingItem || currentPlayingItem.id !== item.id) return;
+            const vid = document.getElementById('localVideoEl');
+            if (!vid || vid.readyState < 1) {
+              fallbackFromYtHlsToIframe(item, resumeSec, startPaused);
+            }
+          }, 9500);
+
+          playLocalSourceNow(hlsUrl, false);
+        })
+        .catch(function () {
+          if (token !== ytHlsResolveToken || !currentPlayingItem || currentPlayingItem.id !== item.id || isExternalDisplayConnected) return;
+          fallbackFromYtHlsToIframe(item, resumeSec, startPaused);
+        });
+    }
+
     function closePlayer() {
       // v31: Flush Watch Tracking Report & save per-video Watch Progress BEFORE stopping player/zeroing tvLastCur
       wtStopAndFlush();
@@ -9330,6 +9604,10 @@
       clearTimeout(hudHideTimer);
       clearTimeout(autoPlayCheckTimer);
       clearTimeout(ytApiTimeout);
+      clearTimeout(ytHlsWatchdogTimer);
+      ytHlsWatchdogTimer = null;
+      ytHlsResolveToken++;
+      isPlayingYtHls = false;
       pendingOpenItem = null;
       autoPlayMutedFallback = false;
       userPausedManually = false;
@@ -12344,13 +12622,14 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '40',
+        version: '41',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
         timerLimitMin: state.timerLimitMin,
         autoPlayNext: state.autoPlayNext,
         ytQualityPref: normalizeYouTubeQualityPref(state.ytQualityPref),
+        iphoneHlsHd: state.iphoneHlsHd !== false,
         bgAudioParent: state.bgAudioParent !== false,
         bgAudioKid: Boolean(state.bgAudioKid),
         channels: state.channels,
@@ -12376,7 +12655,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v40-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v41-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -12384,7 +12663,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v40-backup.json';
+        a.download = 'kenh-be-xem-v41-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -12427,7 +12706,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v40-full-backup.zip',
+          filename: 'kenh-be-xem-v41-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -12540,6 +12819,7 @@
       if (typeof parsed.pin === 'string' && /^\d{4}$/.test(parsed.pin)) state.pin = parsed.pin;
       if (typeof parsed.autoPlayNext === 'boolean') state.autoPlayNext = parsed.autoPlayNext;
       if (typeof parsed.ytQualityPref === 'string') state.ytQualityPref = normalizeYouTubeQualityPref(parsed.ytQualityPref);
+      if (typeof parsed.iphoneHlsHd === 'boolean') state.iphoneHlsHd = parsed.iphoneHlsHd;
       if (typeof parsed.bgAudioParent === 'boolean') state.bgAudioParent = parsed.bgAudioParent;
       if (typeof parsed.bgAudioKid === 'boolean') state.bgAudioKid = parsed.bgAudioKid;
       if (parsed.watchProgress && typeof parsed.watchProgress === 'object') {
@@ -12688,7 +12968,7 @@
         document.documentElement.classList.add('is-native-app');
         if (isIpadNative()) document.documentElement.classList.add('is-ipad-native');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v40 • iPad/iPhone độc lập • Phát nền iPad HLS, Độ phân giải & Âm lượng';
+        if (subEl) subEl.textContent = 'Phiên bản v41 • iPad/iPhone độc lập • HLS HD iPhone, Âm lượng HUD & Timer sát mép';
       }
       loadFsPreference();
       injectWebAppManifest();

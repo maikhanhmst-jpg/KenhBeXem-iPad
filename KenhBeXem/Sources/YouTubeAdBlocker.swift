@@ -456,6 +456,8 @@ enum YouTubeAdBlocker {
         } catch (e) {}
       }
 
+      var HD_QUALITIES = { highres: true, hd2160: true, hd1440: true, hd1080: true, hd720: true };
+
       function applyDesiredQuality(force) {
         try {
           var player = document.querySelector('.html5-video-player');
@@ -474,14 +476,15 @@ enum YouTubeAdBlocker {
           var hasConcreteLevels = avail.some(function (lv) { return lv !== 'auto'; });
 
           if (desiredQuality === 'auto') {
-            // Auto mode: prioritize the highest resolution available for current network speed,
-            // while allowing YouTube ABR to step down smoothly if bandwidth drops.
-            var highest = pickHighestAvailableQuality(avail) || 'hd2160';
-            writeYtStorageQuality(highest);
+            // v41 FIX: Never cap Auto ceiling down to 360p ('medium')/480p ('large') during initial load!
+            // Always keep the upper bound at HD (>= hd720) or 'hd2160' so YouTube upgrades to 720p/1080p/4K as soon as ready.
+            var highest = pickHighestAvailableQuality(avail);
+            var ceiling = (highest && HD_QUALITIES[highest]) ? highest : 'hd2160';
+            writeYtStorageQuality(ceiling);
             if (typeof player.setPlaybackQualityRange === 'function') {
-              try { player.setPlaybackQualityRange('small', highest); } catch (e) {}
+              try { player.setPlaybackQualityRange('small', ceiling); } catch (e) {}
             }
-            if (typeof player.setPlaybackQuality === 'function') {
+            if (typeof player.setPlaybackQuality === 'function' && highest && HD_QUALITIES[highest]) {
               try { player.setPlaybackQuality(highest); } catch (e) {}
             }
           } else {

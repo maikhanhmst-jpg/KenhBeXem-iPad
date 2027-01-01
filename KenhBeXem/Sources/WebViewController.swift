@@ -35,9 +35,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var localKidWatchdogTimer: DispatchSourceTimer?
     private var localTimeUpBgTaskId: UIBackgroundTaskIdentifier = .invalid
     private var localTimeUpBgEndWorkItem: DispatchWorkItem?
-    // v39: Native system volume controller (MPVolumeView off-screen slider + read-only outputVolume KVO; disabled on HDMI)
+    // v41: Native system volume controller (MPVolumeView kept OFF view hierarchy so System Volume HUD ALWAYS appears
+    // on both hardware buttons & in-app +/- buttons, plus 3-layer sync: SystemVolumeDidChange + slider + outputVolume KVO)
     private var hiddenVolumeView: MPVolumeView?
     private var volumeObserver: NSKeyValueObservation?
+    private var systemVolumeObservers: [NSObjectProtocol] = []
+    private var lastKnownSystemVolume: Float = 1.0
+    private var hasReceivedVolumeEvent = false
     private var bgPauseFallbackWorkItem: DispatchWorkItem?
 
     override var prefersStatusBarHidden: Bool { true }
@@ -61,6 +65,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         endBriefLocalTimeUpBgTask()
         volumeObserver?.invalidate()
         volumeObserver = nil
+        for obs in systemVolumeObservers {
+            NotificationCenter.default.removeObserver(obs)
+        }
+        systemVolumeObservers.removeAll()
         MobileHLSStreamExtractor.shared.cancel()
         BackgroundAudioManager.shared.stopImmediatelyForTimerExpired()
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "nativeBridge")
@@ -68,18 +76,48 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     private func setupSystemVolumeController() {
-        // Off-screen MPVolumeView lets JS +/- buttons adjust hardware speaker/headphone volume natively on iOS 15 & iOS 16
-        // without touching AVAudioSession category or interrupting WKWebView playback.
-        let volView = MPVolumeView(frame: CGRect(x: -1000, y: -1000, width: 120, height: 40))
-        volView.alpha = 0.01
-        volView.isUserInteractionEnabled = false
-        view.addSubview(volView)
+        // v41 FIX: Do NOT call view.addSubview(volView)!
+        // Keeping MPVolumeView in memory (not attached to any UIWindow) lets JS +/- buttons adjust hardware volume
+        // while allowing iOS/iPadOS to ALWAYS display the native System Volume HUD on both hardware & UI button presses.
+        let volView = MPVolumeView(frame: .zero)
+        volView.layoutIfNeeded()
         self.hiddenVolumeView = volView
+        self.lastKnownSystemVolume = max(0.0, min(1.0, AVAudioSession.sharedInstance().outputVolume))
 
-        // Read-only KVO on outputVolume keeps our HUD percentage synced with physical side volume buttons
-        volumeObserver = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.new]) { [weak self] session, _ in
-            self?.pushNativeVolumeToJS(volume: session.outputVolume)
+        if let slider = currentVolumeSlider() {
+            slider.addTarget(self, action: #selector(handleVolumeSliderChanged(_:)), for: .valueChanged)
         }
+
+        // Layer 1: iOS 15+ SystemVolumeDidChange & legacy AVSystemController_SystemVolumeDidChangeNotification
+        let notifNames: [NSNotification.Name] = [
+            NSNotification.Name("SystemVolumeDidChange"),
+            NSNotification.Name("AVSystemController_SystemVolumeDidChangeNotification")
+        ]
+        for name in notifNames {
+            let obs = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                guard let self = self else { return }
+                let info = note.userInfo ?? [:]
+                if let cat = (info["Category"] as? String) ?? (info["AVSystemController_AudioCategoryNotificationParameter"] as? String),
+                   cat.lowercased().contains("ringtone") {
+                    return
+                }
+                if let num = (info["Volume"] as? NSNumber) ?? (info["AVSystemController_AudioVolumeNotificationParameter"] as? NSNumber) {
+                    self.recordAndPushSystemVolume(num.floatValue)
+                } else {
+                    self.recordAndPushSystemVolume(AVAudioSession.sharedInstance().outputVolume)
+                }
+            }
+            systemVolumeObservers.append(obs)
+        }
+
+        // Layer 2: Read-only KVO on AVAudioSession.outputVolume (never calls setCategory/setActive!)
+        volumeObserver = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.new]) { [weak self] session, _ in
+            self?.recordAndPushSystemVolume(session.outputVolume)
+        }
+    }
+
+    @objc private func handleVolumeSliderChanged(_ slider: UISlider) {
+        recordAndPushSystemVolume(slider.value)
     }
 
     private func currentVolumeSlider() -> UISlider? {
@@ -88,6 +126,25 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             if let slider = sub as? UISlider { return slider }
         }
         return nil
+    }
+
+    private func currentLiveSystemVolume() -> Float {
+        let sessionVol = AVAudioSession.sharedInstance().outputVolume
+        if hasReceivedVolumeEvent {
+            return max(0.0, min(1.0, lastKnownSystemVolume))
+        }
+        return max(0.0, min(1.0, sessionVol))
+    }
+
+    private func recordAndPushSystemVolume(_ rawVolume: Float) {
+        let clamped = max(0.0, min(1.0, rawVolume))
+        let block: () -> Void = { [weak self] in
+            guard let self = self else { return }
+            self.lastKnownSystemVolume = clamped
+            self.hasReceivedVolumeEvent = true
+            self.pushNativeVolumeToJS(volume: clamped)
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
 
     private func pushNativeVolumeToJS(volume: Float) {
@@ -103,13 +160,16 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let block: () -> Void = { [weak self] in
             guard let self = self else { return }
             if ExternalDisplayManager.shared.isConnected {
-                self.pushNativeVolumeToJS(volume: AVAudioSession.sharedInstance().outputVolume)
+                self.pushNativeVolumeToJS(volume: self.currentLiveSystemVolume())
                 return
             }
-            let current = AVAudioSession.sharedInstance().outputVolume
+            let current = self.currentLiveSystemVolume()
             let next = max(0.0, min(1.0, current + delta))
+            self.lastKnownSystemVolume = next
+            self.hasReceivedVolumeEvent = true
             if let slider = self.currentVolumeSlider() {
                 slider.setValue(next, animated: false)
+                slider.sendActions(for: .valueChanged)
                 slider.sendActions(for: .touchUpInside)
             }
             self.pushNativeVolumeToJS(volume: next)
@@ -126,7 +186,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
             window.__KENH_BE_XEM_IS_IPAD__ = \(isPadFlag);
-            window.__KENH_BE_XEM_APP_VERSION__ = '40';
+            window.__KENH_BE_XEM_APP_VERSION__ = '41';
             window.__KENH_BE_XEM_LAUNCH_ID__ = '\(Self.processLaunchId)';
             """,
             injectionTime: .atDocumentStart,
@@ -432,6 +492,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             self.bgPauseFallbackWorkItem?.cancel()
             self.bgPauseFallbackWorkItem = nil
             BackgroundAudioManager.shared.cancelImminentBackgroundPrep()
+            // Resync system volume in case hardware buttons were pressed while in background or lock screen
+            let freshSessionVol = AVAudioSession.sharedInstance().outputVolume
+            if freshSessionVol >= 0 && freshSessionVol <= 1 {
+                self.lastKnownSystemVolume = freshSessionVol
+            }
+            self.pushNativeVolumeToJS(volume: self.currentLiveSystemVolume())
             if self.returningFromNativeBgAudio || BackgroundAudioManager.shared.isActive {
                 return
             }
@@ -449,7 +515,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             }
             let js = "if (window.__onExternalDisplayChanged) { window.__onExternalDisplayChanged(\(connected ? "true" : "false")); }"
             wv.evaluateJavaScript(js, completionHandler: nil)
-            self.pushNativeVolumeToJS(volume: AVAudioSession.sharedInstance().outputVolume)
+            self.pushNativeVolumeToJS(volume: self.currentLiveSystemVolume())
         }
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
@@ -494,12 +560,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v40-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v41-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
         case "exportFullZipBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v40-full-backup.zip"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v41-full-backup.zip"
             let backupJson = (body["backupJson"] as? String) ?? "{}"
             let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
             exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)
@@ -541,7 +607,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             adjustSystemVolume(delta: delta)
 
         case "queryVolume":
-            pushNativeVolumeToJS(volume: AVAudioSession.sharedInstance().outputVolume)
+            pushNativeVolumeToJS(volume: currentLiveSystemVolume())
 
         case "tvCommand":
             if let payload = body["payload"] as? [String: Any] {

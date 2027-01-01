@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v40.ipa
+          rm -rf Payload KenhBeXem-v41.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v40.ipa Payload
-          ls -lh KenhBeXem-v40.ipa
+          zip -qry KenhBeXem-v41.ipa Payload
+          ls -lh KenhBeXem-v41.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v40-IPA
-          path: KenhBeXem-v40.ipa
+          name: KenhBeXem-v41-IPA
+          path: KenhBeXem-v41.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v40-latest"
+          TAG="v41-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v40.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v41.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v40.ipa \
-              --title "Kênh Bé Xem v40 (iPad / iPhone XS Max / iPhone 7 Plus)" \
-              --notes "Bản v40 (tương thích iPad Pro iPadOS 16, iPhone XS Max & iPhone 7 Plus iOS 15.8.8): (1) Sửa triệt để lỗi tắt tiếng khi khóa màn hình / vuốt đa nhiệm trên iPad theo Hướng 1 (giữ nguyên chế độ Desktop MSE để chọn độ phân giải 1080p/2K/4K mượt + bổ sung MobileHLSStreamExtractor tắt tiếng siêu nhẹ lấy luồng HLS .m3u8 chuẩn cho AVPlayer ở foreground + loại bỏ URL lỗi, thêm header Origin/Referer và 5 profile InnerTube dự phòng + tăng ngưỡng chờ chuyển giao thích ứng); (2) Thu gọn thanh điều khiển Player trên iPad xoay ngang khi mở cột danh sách video bên cạnh (nút độ phân giải xếp 2 dòng gọn AUTO/1080p, nút tự chuyển ⏭ Bật, hiển thị trọn vẹn trên 1 hàng duy nhất không bị rớt xuống dòng 2)."
+            gh release create "$TAG" KenhBeXem-v41.ipa \
+              --title "Kênh Bé Xem v41 (iPad / iPhone XS Max / iPhone 7 Plus)" \
+              --notes "Bản v41 (tương thích iPad Pro iPadOS 16, iPhone XS Max & iPhone 7 Plus iOS 15.8.8): (1) Sửa triệt để lỗi độ phân giải 360p trên cả 3 thiết bị: bổ sung chế độ phát HLS HD (720p/1080p) cho iPhone iOS 15–16 (tự tách biến thể .m3u8 qua /api/yt/hls và /api/yt/hls.m3u8, cho phép đổi độ phân giải ngay không mất mốc thời gian, có nút bật/tắt trong menu Chất lượng và tự lùi về khung YouTube chuẩn nếu video không hỗ trợ HLS); trên iPad Pro chặn lỗi ép trần Auto về 360p khi mới tải và cô lập MobileHLSStreamExtractor vào nonPersistent data store; (2) Sửa lỗi mất thanh Volume HUD hệ thống & đồng bộ % nút cứng trên cả 3 máy (gỡ MPVolumeView khỏi view hierarchy để luôn hiện thanh Volume HUD chuẩn iOS cho cả nút cứng lẫn nút 🔉−/🔊+, bổ sung đồng bộ 3 lớp SystemVolumeDidChange + MPVolumeSlider + resync khi mở HUD/app); (3) Sửa thanh Timer đỏ sát mép trên cùng 0px trên iPhone 7 Plus ở cả chiều dọc lẫn chiều ngang (vẫn giữ khoảng tránh tai thỏ tự nhiên trên iPhone XS Max dọc)."
           fi

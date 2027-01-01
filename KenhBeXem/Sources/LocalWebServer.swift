@@ -371,6 +371,60 @@ final class LocalWebServer {
             return
         }
 
+        // v41: Resolve YouTube HLS HD manifest variants (GET /api/yt/hls?v=<videoId>)
+        if path == "/api/yt/hls" && method == "GET" {
+            let vid = (query["v"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            YouTubeDiscoverService.shared.resolveHLSManifest(videoId: vid) { [weak self] manifest in
+                guard let self = self else { connection.cancel(); return }
+                self.queue.async {
+                    if let m = manifest {
+                        self.sendJSON(connection: connection, object: [
+                            "ok": true,
+                            "videoId": m.videoId,
+                            "available": m.availableQualityIds,
+                            "maxHeight": m.maxHeight,
+                            "masterEndpoint": "/api/yt/hls.m3u8?v=\(m.videoId)"
+                        ])
+                    } else {
+                        self.sendJSON(connection: connection, object: ["ok": false])
+                    }
+                }
+            }
+            return
+        }
+
+        // v41: Serve quality-filtered HLS master playlist (GET/HEAD /api/yt/hls.m3u8?v=<videoId>&q=<auto|hd1080|hd720|...>)
+        if path == "/api/yt/hls.m3u8" && (method == "GET" || method == "HEAD") {
+            let vid = (query["v"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let quality = (query["q"] ?? "auto").trimmingCharacters(in: .whitespacesAndNewlines)
+            let serveManifest: (YouTubeDiscoverService.ResolvedHLSManifest?) -> Void = { [weak self] manifest in
+                guard let self = self else { connection.cancel(); return }
+                self.queue.async {
+                    guard let m = manifest else {
+                        self.sendSimple(connection: connection, status: "404 Not Found", contentType: "text/plain", body: Data("Not Found".utf8))
+                        return
+                    }
+                    let m3u8 = YouTubeDiscoverService.shared.buildFilteredM3U8(for: m, quality: quality)
+                    let body = Data(m3u8.utf8)
+                    let header =
+                        "HTTP/1.1 200 OK\r\n" +
+                        "Content-Type: application/vnd.apple.mpegurl; charset=utf-8\r\n" +
+                        "Content-Length: \(body.count)\r\n" +
+                        "Cache-Control: no-store\r\n" +
+                        "Connection: close\r\n\r\n"
+                    var buf = Data(header.utf8)
+                    if method != "HEAD" { buf.append(body) }
+                    connection.send(content: buf, completion: .contentProcessed { _ in connection.cancel() })
+                }
+            }
+            if let cached = YouTubeDiscoverService.shared.cachedHLSManifest(videoId: vid) {
+                serveManifest(cached)
+            } else {
+                YouTubeDiscoverService.shared.resolveHLSManifest(videoId: vid, completion: serveManifest)
+            }
+            return
+        }
+
         // Streamed upload of offline video straight to disk
         if path == "/api/media/upload" && method == "POST" {
             let contentLength = Int64(headers["content-length"] ?? "0") ?? 0

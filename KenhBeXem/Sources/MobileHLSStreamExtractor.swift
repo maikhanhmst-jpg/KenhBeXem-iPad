@@ -131,7 +131,8 @@ final class MobileHLSStreamExtractor: NSObject, WKScriptMessageHandler, WKNaviga
         ucc.add(WeakExtractorMessageHandler(self), name: "hlsExtractBridge")
 
         let cfg = WKWebViewConfiguration()
-        cfg.websiteDataStore = .default()
+        // v41 FIX: Isolate mobile extractor storage so mobile cookies/prefs NEVER pollute iPad Desktop MSE quality!
+        cfg.websiteDataStore = .nonPersistent()
         cfg.userContentController = ucc
         cfg.allowsInlineMediaPlayback = true
         cfg.allowsAirPlayForMediaPlayback = false
