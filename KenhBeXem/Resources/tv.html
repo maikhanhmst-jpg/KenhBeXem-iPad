@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Kênh Bé Xem — Màn hình Tivi (v42)</title>
+  <title>Kênh Bé Xem — Màn hình Tivi (v43)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -471,6 +471,16 @@
         }
       }
 
+      function pushTVMaxQuality() {
+        if (!ytPlayer || typeof ytPlayer.getIframe !== 'function') return;
+        try {
+          const iframe = ytPlayer.getIframe();
+          if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage({ __kbxCmd: 'setMaxQuality', ceiling: 'hd2160' }, '*');
+          }
+        } catch (e) {}
+      }
+
       function applyCaptions() {
         if (!ytPlayer || !ytPlayerReady) return;
         try {
@@ -532,6 +542,7 @@
                 }
               } catch (e) {}
               if (isCaptionsOn) applyCaptions();
+              pushTVMaxQuality();
               startPolling();
             },
             onStateChange: function (ev) {
@@ -551,11 +562,13 @@
                 }
                 hideError();
                 applyCaptions();
+                pushTVMaxQuality();
                 emit({ event: 'state', state: 'playing', cur: cur, dur: dur });
               } else if (st === 2) {
                 emit({ event: 'state', state: 'paused', cur: cur, dur: dur });
               } else if (st === 3) {
                 hideError();
+                pushTVMaxQuality();
                 emit({ event: 'state', state: 'buffering', cur: cur, dur: dur });
               } else if (st === 0) {
                 emit({ event: 'state', state: 'ended', cur: cur, dur: dur });

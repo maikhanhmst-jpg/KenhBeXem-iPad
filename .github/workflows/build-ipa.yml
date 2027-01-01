@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v42.ipa
+          rm -rf Payload KenhBeXem-v43.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v42.ipa Payload
-          ls -lh KenhBeXem-v42.ipa
+          zip -qry KenhBeXem-v43.ipa Payload
+          ls -lh KenhBeXem-v43.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v42-IPA
-          path: KenhBeXem-v42.ipa
+          name: KenhBeXem-v43-IPA
+          path: KenhBeXem-v43.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v42-latest"
+          TAG="v43-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v42.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v43.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v42.ipa \
-              --title "Kênh Bé Xem v42 (iPad / iPhone XS Max / iPhone 7 Plus)" \
-              --notes "Bản v42 (tương thích iPad Pro iPadOS 16, iPhone XS Max & iPhone 7 Plus iOS 15.8.8): (1) Bỏ nút và menu chọn độ phân giải + toàn bộ cơ chế can thiệp/khóa độ phân giải và phát HLS HD thay iframe — đưa chất lượng video YouTube về hoàn toàn nguyên bản Biến thiên tự động (Auto / Adaptive Bitrate) do chính trình phát YouTube IFrame điều phối (tự dọn key yt-player-quality cũ nếu còn lưu từ v39–v41); (2) Giữ nguyên toàn bộ cải tiến ổn định của v41: luôn hiện thanh Volume HUD hệ thống & đồng bộ 3 lớp % nút cứng trên cả 3 thiết bị, thanh Timer đỏ sát mép trên cùng 0px trên iPhone 7 Plus (dọc & ngang) và tránh tai thỏ tự nhiên trên iPhone XS Max dọc, phát nền iPad/iPhone mượt (MobileHLSStreamExtractor cô lập nonPersistent), thanh điều khiển 1 hàng gọn trên iPad ngang."
+            gh release create "$TAG" KenhBeXem-v43.ipa \
+              --title "Kênh Bé Xem v43 (iPad / iPhone XS Max / iPhone 7 Plus)" \
+              --notes "Bản v43 (Phương án 2 — Tự động đẩy MAX độ phân giải theo từng thiết bị cho cả 3 máy, không có nút chọn thủ công): (1) iPhone 7 Plus & iPhone XS Max: Trình phát Native AVPlayerLayer HLS (.m3u8 gốc qua AVURLAsset kèm User-Agent chuẩn, vượt giới hạn không có MSE của WKWebView iOS 15–16) đạt tối đa 1080p trên iPhone 7 Plus và 1440p/1080p trên iPhone XS Max, hỗ trợ toàn màn hình (dọc/ngang) + Mini Player + tự động lùi mượt về YouTube IFrame nếu video không có HLS; (2) iPad Pro 11\" & HDMI Tivi: Ép WKWebView chế độ Desktop MSE và tự động đẩy trần độ phân giải lên 1440p (2K) trên iPad Pro và 2160p (4K) trên Tivi HDMI kèm cơ chế tự hạ mượt khi Wi-Fi yếu (không bao giờ ghi khóa thấp vào localStorage); (3) Giữ nguyên toàn bộ ổn định của v42: Volume HUD hệ thống + đồng bộ 3 lớp nút cứng, Timer sát mép 0px trên iPhone 7 Plus, phát nền khóa màn hình mượt và HUD 1 hàng gọn trên iPad ngang."
           fi

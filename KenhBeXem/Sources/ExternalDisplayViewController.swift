@@ -224,7 +224,7 @@ final class ExternalDisplayViewController: UIViewController, WKNavigationDelegat
         config.allowsPictureInPictureMediaPlayback = false
         config.mediaTypesRequiringUserActionForPlayback = []
         config.defaultWebpagePreferences.allowsContentJavaScript = true
-        config.defaultWebpagePreferences.preferredContentMode = .recommended
+        config.defaultWebpagePreferences.preferredContentMode = .desktop
 
         let wv = WKWebView(frame: .zero, configuration: config)
         wv.translatesAutoresizingMaskIntoConstraints = false

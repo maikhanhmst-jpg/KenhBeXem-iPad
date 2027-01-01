@@ -356,9 +356,143 @@ enum YouTubeAdBlocker {
         (document.head || document.documentElement).appendChild(st);
       }
 
-      // 6) v42: Clear any leftover yt-player-quality localStorage override from v39-v41 so YouTube IFrame
-      //    natively manages Adaptive Bitrate (Auto) with zero manual or scripted quality capping.
+      // 6) v42/v43: Clear any leftover yt-player-quality localStorage override from v39-v41, and support
+      //    automatic Device-MAX ABR ceiling (iPad Pro: hd1440, HDMI TV: hd2160) with zero floor lock on weak Wi-Fi.
       try { window.localStorage.removeItem('yt-player-quality'); } catch (e) {}
+
+      var QUALITY_RANK = ['highres', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
+      var HD_LEVELS = { highres: true, hd2160: true, hd1440: true, hd1080: true, hd720: true };
+      var maxQualityCeiling = '';
+      var maxQualityVideoId = '';
+      var maxQualityAttempts = 0;
+      var maxQualityRelaxed = false;
+      var maxQualityStallTimer = null;
+      var maxQualityTargetApplied = '';
+
+      function pickTargetMaxQuality(levels, ceiling) {
+        if (!Array.isArray(levels) || levels.length === 0) return '';
+        var hasHD = false;
+        for (var i = 0; i < levels.length; i++) {
+          if (HD_LEVELS[levels[i]]) { hasHD = true; break; }
+        }
+        if (!hasHD) return '';
+        var ceilIdx = QUALITY_RANK.indexOf(ceiling);
+        if (ceilIdx < 0) ceilIdx = QUALITY_RANK.indexOf('hd1080');
+        var bestIdx = 999;
+        var bestLevel = '';
+        for (var j = 0; j < levels.length; j++) {
+          var idx = QUALITY_RANK.indexOf(levels[j]);
+          if (idx >= 0 && idx >= ceilIdx && idx < bestIdx) {
+            bestIdx = idx;
+            bestLevel = levels[j];
+          }
+        }
+        if (bestLevel) return bestLevel;
+        // If all available levels are somehow above ceiling, pick lowest available HD level
+        for (var k = QUALITY_RANK.length - 1; k >= 0; k--) {
+          if (HD_LEVELS[QUALITY_RANK[k]] && levels.indexOf(QUALITY_RANK[k]) !== -1) {
+            return QUALITY_RANK[k];
+          }
+        }
+        return '';
+      }
+
+      function pickLowestAvailableQuality(levels) {
+        if (!Array.isArray(levels) || levels.length === 0) return 'tiny';
+        for (var i = QUALITY_RANK.length - 1; i >= 0; i--) {
+          if (levels.indexOf(QUALITY_RANK[i]) !== -1) return QUALITY_RANK[i];
+        }
+        return 'tiny';
+      }
+
+      function resetMaxQualityForVideo(vid) {
+        if (vid && vid !== maxQualityVideoId) {
+          maxQualityVideoId = vid;
+          maxQualityAttempts = 0;
+          maxQualityRelaxed = false;
+          maxQualityTargetApplied = '';
+          clearTimeout(maxQualityStallTimer);
+          maxQualityStallTimer = null;
+        }
+      }
+
+      function applyAutoMaxQualityIfReady(forceTry) {
+        if (!maxQualityCeiling || inAd) return;
+        try {
+          var player = document.querySelector('.html5-video-player');
+          if (!player || typeof player.getAvailableQualityLevels !== 'function') return;
+          var vid = detectCurrentVideoId();
+          resetMaxQualityForVideo(vid);
+          if (maxQualityRelaxed) return;
+          if (!forceTry && maxQualityAttempts >= 6) return;
+
+          var levels = player.getAvailableQualityLevels();
+          var target = pickTargetMaxQuality(levels, maxQualityCeiling);
+          if (!target) return;
+
+          var curQ = typeof player.getPlaybackQuality === 'function' ? player.getPlaybackQuality() : '';
+          if (curQ === target && maxQualityTargetApplied === target) return;
+
+          maxQualityAttempts++;
+          maxQualityTargetApplied = target;
+          if (typeof player.setPlaybackQualityRange === 'function') {
+            player.setPlaybackQualityRange(target, target);
+          }
+          if (typeof player.setPlaybackQuality === 'function') {
+            player.setPlaybackQuality(target);
+          }
+        } catch (e) {}
+      }
+
+      function bindMaxQualityStallGuard(video) {
+        if (!video || video.__kbxMaxQBound) return;
+        video.__kbxMaxQBound = true;
+        function clearStall() {
+          clearTimeout(maxQualityStallTimer);
+          maxQualityStallTimer = null;
+        }
+        video.addEventListener('playing', function () {
+          clearStall();
+          applyAutoMaxQualityIfReady(false);
+        }, { passive: true });
+        video.addEventListener('loadeddata', function () {
+          clearStall();
+          applyAutoMaxQualityIfReady(false);
+        }, { passive: true });
+        video.addEventListener('timeupdate', clearStall, { passive: true });
+        video.addEventListener('waiting', function () {
+          if (!maxQualityTargetApplied || maxQualityRelaxed || inAd) return;
+          if (maxQualityStallTimer) return;
+          maxQualityStallTimer = setTimeout(function () {
+            maxQualityStallTimer = null;
+            if (!maxQualityTargetApplied || maxQualityRelaxed || inAd) return;
+            try {
+              var player = document.querySelector('.html5-video-player');
+              if (!player || typeof player.setPlaybackQualityRange !== 'function') return;
+              var levels = typeof player.getAvailableQualityLevels === 'function' ? player.getAvailableQualityLevels() : [];
+              var low = pickLowestAvailableQuality(levels);
+              maxQualityRelaxed = true;
+              player.setPlaybackQualityRange(low, maxQualityTargetApplied);
+            } catch (e) {}
+          }, 6500);
+        }, { passive: true });
+      }
+
+      window.addEventListener('message', function (ev) {
+        try {
+          var d = ev && ev.data;
+          if (!d || typeof d !== 'object' || d.__kbxCmd !== 'setMaxQuality') return;
+          var ceil = String(d.ceiling || '');
+          if (QUALITY_RANK.indexOf(ceil) === -1) return;
+          if (maxQualityCeiling !== ceil) {
+            maxQualityCeiling = ceil;
+            maxQualityAttempts = 0;
+            maxQualityRelaxed = false;
+            maxQualityTargetApplied = '';
+          }
+          applyAutoMaxQualityIfReady(true);
+        } catch (e) {}
+      });
 
       // 7) Fallback watchdog: if an inline ad still starts, mute + fast-forward + click skip;
       //    when normal video is active, passively capture video.currentSrc (direct HLS/MP4 on iPhone iOS 15-16).
@@ -434,6 +568,7 @@ enum YouTubeAdBlocker {
           }
           if (video) {
             captureLiveVideoElementSrc(video);
+            bindMaxQualityStallGuard(video);
           }
         }
       }
@@ -449,6 +584,7 @@ enum YouTubeAdBlocker {
           mo.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
         } catch (e) {}
         setInterval(sweepAds, 250);
+        setInterval(function () { applyAutoMaxQualityIfReady(false); }, 1200);
       }
 
       if (document.readyState === 'loading') {

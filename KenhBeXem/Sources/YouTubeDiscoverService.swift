@@ -699,4 +699,192 @@ final class YouTubeDiscoverService {
         let sep = rawUrl.contains("?") ? "&" : "?"
         return URL(string: rawUrl + sep + "cpn=" + cpn)
     }
+
+    // MARK: - v43: Native Video HLS (.m3u8) Resolver for iPhone AVPlayerLayer HD (1080p / 1440p)
+
+    private struct CachedHLSManifest {
+        let url: URL
+        let userAgent: String
+        let fetchedAt: Date
+    }
+
+    private let hlsCacheLock = NSLock()
+    private var hlsManifestCache: [String: CachedHLSManifest] = [:]
+
+    func invalidateHLSCache(videoId: String) {
+        let trimmed = videoId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        hlsCacheLock.lock()
+        hlsManifestCache.removeValue(forKey: trimmed)
+        hlsCacheLock.unlock()
+    }
+
+    /// Resolves a genuine signed YouTube HLS master playlist (`.m3u8`) for native AVPlayerLayer video playback.
+    /// Order: (1) 20-min memory cache -> (2) InnerTube IOS / IOS_MUSIC `hlsManifestUrl` (~250ms) ->
+    /// (3) Silent MobileHLSStreamExtractor fallback (~1.5–3s), guarded by a hard 7.5s total timeout.
+    func resolveVideoHLS(videoId: String, completion: @escaping ((url: URL, userAgent: String)?) -> Void) {
+        let trimmed = videoId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count == 11 else {
+            completion(nil)
+            return
+        }
+
+        hlsCacheLock.lock()
+        if let cached = hlsManifestCache[trimmed],
+           Date().timeIntervalSince(cached.fetchedAt) < 20 * 60 {
+            hlsCacheLock.unlock()
+            completion((cached.url, cached.userAgent))
+            return
+        }
+        hlsCacheLock.unlock()
+
+        let finishLock = NSLock()
+        var didFinish = false
+        let finish: ((url: URL, userAgent: String)?) -> Void = { [weak self] result in
+            finishLock.lock()
+            if didFinish {
+                finishLock.unlock()
+                return
+            }
+            didFinish = true
+            finishLock.unlock()
+
+            if let self = self, let res = result {
+                self.hlsCacheLock.lock()
+                self.hlsManifestCache[trimmed] = CachedHLSManifest(
+                    url: res.url,
+                    userAgent: res.userAgent,
+                    fetchedAt: Date()
+                )
+                if self.hlsManifestCache.count > 24 {
+                    let oldest = self.hlsManifestCache.min { $0.value.fetchedAt < $1.value.fetchedAt }?.key
+                    if let key = oldest { self.hlsManifestCache.removeValue(forKey: key) }
+                }
+                self.hlsCacheLock.unlock()
+            }
+            completion(result)
+        }
+
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 7.5) {
+            finish(nil)
+        }
+
+        let hlsProfiles: [AudioClientProfile] = [
+            AudioClientProfile(
+                endpoint: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+                userAgent: "com.google.ios.youtube/20.14.2 (iPhone16,2; U; CPU iOS 18_4 like Mac OS X;)",
+                headers: [
+                    "X-Youtube-Client-Name": "5",
+                    "X-Youtube-Client-Version": "20.14.2"
+                ],
+                client: [
+                    "clientName": "IOS",
+                    "clientVersion": "20.14.2",
+                    "deviceMake": "Apple",
+                    "deviceModel": "iPhone16,2",
+                    "osName": "iPhone",
+                    "osVersion": "18.4.0.22E240",
+                    "hl": "vi",
+                    "gl": "VN"
+                ],
+                thirdParty: nil
+            ),
+            AudioClientProfile(
+                endpoint: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+                userAgent: "com.google.ios.youtubemusic/8.10.51 (iPhone16,2; U; CPU iOS 18_4 like Mac OS X;)",
+                headers: [
+                    "X-Youtube-Client-Name": "26",
+                    "X-Youtube-Client-Version": "8.10.51"
+                ],
+                client: [
+                    "clientName": "IOS_MUSIC",
+                    "clientVersion": "8.10.51",
+                    "deviceMake": "Apple",
+                    "deviceModel": "iPhone16,2",
+                    "osName": "iPhone",
+                    "osVersion": "18.4.0.22E240",
+                    "hl": "vi",
+                    "gl": "VN"
+                ],
+                thirdParty: nil
+            )
+        ]
+
+        tryResolveVideoHLSProfile(videoId: trimmed, profiles: hlsProfiles, index: 0) { resolved in
+            if let resolved = resolved {
+                finish(resolved)
+                return
+            }
+            // Fallback to silent off-screen Mobile WKWebView HLS extractor
+            MobileHLSStreamExtractor.shared.extractHLS(videoId: trimmed) { url, ua in
+                finish((url, ua))
+            }
+        }
+    }
+
+    private func tryResolveVideoHLSProfile(
+        videoId: String,
+        profiles: [AudioClientProfile],
+        index: Int,
+        completion: @escaping ((url: URL, userAgent: String)?) -> Void
+    ) {
+        guard index < profiles.count else {
+            completion(nil)
+            return
+        }
+        let prof = profiles[index]
+        guard let url = URL(string: prof.endpoint) else {
+            tryResolveVideoHLSProfile(videoId: videoId, profiles: profiles, index: index + 1, completion: completion)
+            return
+        }
+        var context: [String: Any] = ["client": prof.client]
+        if let tp = prof.thirdParty {
+            context["thirdParty"] = tp
+        }
+        let body: [String: Any] = [
+            "context": context,
+            "videoId": videoId,
+            "contentCheckOk": true,
+            "racyCheckOk": true
+        ]
+        guard let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
+            tryResolveVideoHLSProfile(videoId: videoId, profiles: profiles, index: index + 1, completion: completion)
+            return
+        }
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 4.0
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(prof.userAgent, forHTTPHeaderField: "User-Agent")
+        for (k, v) in prof.headers {
+            req.setValue(v, forHTTPHeaderField: k)
+        }
+        req.httpBody = bodyData
+
+        let task = session.dataTask(with: req) { [weak self] data, _, error in
+            guard let self = self else { return }
+            if error == nil,
+               let data = data,
+               let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+               let playability = root["playabilityStatus"] as? [String: Any],
+               (playability["status"] as? String) == "OK",
+               let streaming = root["streamingData"] as? [String: Any],
+               let hlsStr = streaming["hlsManifestUrl"] as? String,
+               hlsStr.hasPrefix("https://"),
+               let hlsUrl = URL(string: hlsStr) {
+                if let details = root["videoDetails"] as? [String: Any],
+                   let returnedId = details["videoId"] as? String,
+                   !returnedId.isEmpty,
+                   returnedId != videoId {
+                    self.tryResolveVideoHLSProfile(videoId: videoId, profiles: profiles, index: index + 1, completion: completion)
+                    return
+                }
+                completion((hlsUrl, prof.userAgent))
+                return
+            }
+            self.tryResolveVideoHLSProfile(videoId: videoId, profiles: profiles, index: index + 1, completion: completion)
+        }
+        task.resume()
+    }
 }

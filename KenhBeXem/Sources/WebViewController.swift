@@ -43,6 +43,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var lastKnownSystemVolume: Float = 1.0
     private var hasReceivedVolumeEvent = false
     private var bgPauseFallbackWorkItem: DispatchWorkItem?
+    // v43 (Phương án 2): Native AVPlayerLayer HLS HD player for iPhone (1080p iPhone 7 Plus, 1440p/1080p XS Max)
+    private var nativeHLSPlayer: NativeHLSPlayer?
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -69,6 +71,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             NotificationCenter.default.removeObserver(obs)
         }
         systemVolumeObservers.removeAll()
+        nativeHLSPlayer?.stop(silent: true)
         MobileHLSStreamExtractor.shared.cancel()
         BackgroundAudioManager.shared.stopImmediatelyForTimerExpired()
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "nativeBridge")
@@ -186,7 +189,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
             window.__KENH_BE_XEM_IS_IPAD__ = \(isPadFlag);
-            window.__KENH_BE_XEM_APP_VERSION__ = '42';
+            window.__KENH_BE_XEM_APP_VERSION__ = '43';
             window.__KENH_BE_XEM_LAUNCH_ID__ = '\(Self.processLaunchId)';
             """,
             injectionTime: .atDocumentStart,
@@ -212,7 +215,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         config.allowsPictureInPictureMediaPlayback = false
         config.mediaTypesRequiringUserActionForPlayback = []
         config.defaultWebpagePreferences.allowsContentJavaScript = true
-        config.defaultWebpagePreferences.preferredContentMode = .recommended
+        // v43: Force Desktop mode on iPad so YouTube IFrame ALWAYS uses full Desktop MSE (1080p/1440p/4K),
+        // while keeping iPhone on .recommended (iPhone HD is handled natively by NativeHLSPlayer AVPlayerLayer).
+        config.defaultWebpagePreferences.preferredContentMode = (UIDevice.current.userInterfaceIdiom == .pad) ? .desktop : .recommended
 
         let wv = WKWebView(frame: .zero, configuration: config)
         wv.translatesAutoresizingMaskIntoConstraints = false
@@ -236,6 +241,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             wv.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
         self.webView = wv
+        self.nativeHLSPlayer = NativeHLSPlayer(hostView: view, webView: wv) { [weak self] payload in
+            self?.dispatchJS(functionName: "__onNativeHLSEvent", payload: payload)
+        }
 
         let spinner = UIActivityIndicatorView(style: .large)
         spinner.translatesAutoresizingMaskIntoConstraints = false
@@ -346,6 +354,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         cancelLocalKidWatchdogTimer()
         localKidDeadlineEpochMs = 0
         isMediaSuspendedByLocalTimer = true
+        nativeHLSPlayer?.stop(silent: true)
         BackgroundAudioManager.shared.stopImmediatelyForTimerExpired()
 
         if let wv = self.webView {
@@ -436,6 +445,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                     didPauseWebView = true
                     self?.bgPauseFallbackWorkItem?.cancel()
                     self?.bgPauseFallbackWorkItem = nil
+                    self?.nativeHLSPlayer?.pauseForBackgroundHandoff()
                     if #available(iOS 15.0, *) {
                         self?.webView?.pauseAllMediaPlayback(completionHandler: {})
                     }
@@ -511,6 +521,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let block: () -> Void = { [weak self] in
             guard let self = self, let wv = self.webView else { return }
             if connected {
+                self.nativeHLSPlayer?.stop(silent: true)
                 BackgroundAudioManager.shared.stopImmediatelyForTimerExpired()
             }
             let js = "if (window.__onExternalDisplayChanged) { window.__onExternalDisplayChanged(\(connected ? "true" : "false")); }"
@@ -560,12 +571,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v42-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v43-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
         case "exportFullZipBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v42-full-backup.zip"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v43-full-backup.zip"
             let backupJson = (body["backupJson"] as? String) ?? "{}"
             let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
             exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)
@@ -608,6 +619,51 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         case "queryVolume":
             pushNativeVolumeToJS(volume: currentLiveSystemVolume())
+
+        case "nativeHLSPlay":
+            let videoId = (body["videoId"] as? String) ?? ""
+            let startSec = (body["startSec"] as? NSNumber)?.doubleValue ?? 0
+            let paused = (body["paused"] as? Bool) ?? false
+            let muted = (body["muted"] as? Bool) ?? false
+            let isMini = (body["isMini"] as? Bool) ?? false
+            var rect: CGRect? = nil
+            if let f = body["frame"] as? [String: Any],
+               let x = (f["x"] as? NSNumber)?.doubleValue,
+               let y = (f["y"] as? NSNumber)?.doubleValue,
+               let w = (f["w"] as? NSNumber)?.doubleValue,
+               let h = (f["h"] as? NSNumber)?.doubleValue {
+                rect = CGRect(x: x, y: y, width: w, height: h)
+            }
+            nativeHLSPlayer?.play(videoId: videoId, startSec: startSec, paused: paused, muted: muted, frame: rect, isMini: isMini)
+
+        case "nativeHLSPause":
+            nativeHLSPlayer?.pause()
+
+        case "nativeHLSResume":
+            nativeHLSPlayer?.resume()
+
+        case "nativeHLSSeek":
+            let time = (body["time"] as? NSNumber)?.doubleValue ?? 0
+            nativeHLSPlayer?.seek(to: time)
+
+        case "nativeHLSStop":
+            nativeHLSPlayer?.stop(silent: true)
+
+        case "nativeHLSFrame":
+            let x = (body["x"] as? NSNumber)?.doubleValue ?? 0
+            let y = (body["y"] as? NSNumber)?.doubleValue ?? 0
+            let w = (body["w"] as? NSNumber)?.doubleValue ?? 0
+            let h = (body["h"] as? NSNumber)?.doubleValue ?? 0
+            let isMini = (body["isMini"] as? Bool) ?? false
+            nativeHLSPlayer?.updateFrame(CGRect(x: x, y: y, width: w, height: h), isMini: isMini)
+
+        case "nativeHLSMute":
+            let muted = (body["muted"] as? Bool) ?? false
+            nativeHLSPlayer?.setMuted(muted)
+
+        case "nativeHLSHidden":
+            let hidden = (body["hidden"] as? Bool) ?? false
+            nativeHLSPlayer?.setExternallyHidden(hidden)
 
         case "tvCommand":
             if let payload = body["payload"] as? [String: Any] {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v42)</title>
+  <title>Kênh Bé Xem (v43)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -113,6 +113,16 @@
     body.player-black-bg #kidView,
     body.player-black-bg #parentView {
       display: none !important;
+    }
+
+    /* v43: Transparent stage in native AVPlayerLayer HLS fullscreen mode so HUD/sidebar stay cleanly on top */
+    html.native-hls-fullscreen,
+    body.native-hls-fullscreen,
+    html.native-hls-fullscreen #playerModal:not(.minimized),
+    html.native-hls-fullscreen #playerModal:not(.minimized) #playerBody,
+    html.native-hls-fullscreen #playerModal:not(.minimized) #playerVideoStage {
+      background: transparent !important;
+      background-color: transparent !important;
     }
 
     button {
@@ -3185,7 +3195,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v42</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v43</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -3395,7 +3405,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v42 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v43 • Lưu cục bộ trên thiết bị</p>
         </div>
         <div class="parent-header-actions">
           <button id="btnReturnParentHome" type="button" class="btn btn-return-home btn-return-parent" onclick="openParentWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Bố Mẹ</span></button>
@@ -3946,9 +3956,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v42';
+    const STORAGE_KEY = 'kenh_be_xem_state_v43';
     const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v42',
       'kenh_be_xem_state_v41',
       'kenh_be_xem_state_v40',
       'kenh_be_xem_state_v39',
@@ -5389,8 +5400,8 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Kênh Bố Mẹ <span class="v-badge">v42</span>'
-          : 'Kênh Của Bé <span class="v-badge">v42</span>';
+          ? 'Kênh Bố Mẹ <span class="v-badge">v43</span>'
+          : 'Kênh Của Bé <span class="v-badge">v43</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
@@ -6511,6 +6522,7 @@
           stageMini.style.width = '100%';
           stageMini.style.height = '100%';
         }
+        scheduleNativeHLSFrameSync();
         return;
       }
 
@@ -6523,6 +6535,7 @@
       const boxH = Math.max(1, Math.round(rect.height || stageBox.clientHeight || window.innerHeight || 320));
 
       if (!force && Math.abs(boxW - lastFitWidth) <= 1 && Math.abs(boxH - lastFitHeight) <= 1) {
+        scheduleNativeHLSFrameSync();
         return;
       }
 
@@ -6538,6 +6551,7 @@
       }
       stage.style.width = fitW + 'px';
       stage.style.height = fitH + 'px';
+      scheduleNativeHLSFrameSync();
     }
 
     function schedulePlayerFit() {
@@ -6846,9 +6860,211 @@
     };
 
     // ==================== FULLSCREEN PLAYER ====================
+    // v43 (Phương án 2): Native AVPlayerLayer HLS HD player state (iPhone 7 Plus 1080p, iPhone XS Max 1440p/1080p)
+    let isPlayingNativeHls = false;
+    let nativeHlsVideoId = '';
+    let nativeHlsCur = 0;
+    let nativeHlsDur = 0;
+    let nativeHlsIsPlaying = false;
+    let nativeHlsIsMuted = false;
+    let nativeHlsFailedIds = {};
+    let nativeHlsSyncRaf = 0;
+
     function isCurrentLocal() {
       return Boolean(currentPlayingItem && currentPlayingItem.type === 'local');
     }
+
+    function isCurrentNativeHls() {
+      return Boolean(isPlayingNativeHls && currentPlayingItem && currentPlayingItem.type !== 'local');
+    }
+
+    function shouldUseNativeHLS(item) {
+      return Boolean(
+        item &&
+        item.type === 'video' &&
+        item.ytId &&
+        isNativeApp() &&
+        !isIpadNative() &&
+        !isExternalDisplayConnected &&
+        !nativeHlsFailedIds[item.ytId]
+      );
+    }
+
+    function setNativeHlsFullscreenClass(active) {
+      const on = Boolean(active && isPlayingNativeHls && !isPlayerMinimized);
+      document.documentElement.classList.toggle('native-hls-fullscreen', on);
+      document.body.classList.toggle('native-hls-fullscreen', on);
+    }
+
+    function getNativeHlsStageRect() {
+      const stageBox = document.getElementById('playerVideoStage');
+      if (!stageBox) return { x: 0, y: 0, w: 0, h: 0 };
+      const r = stageBox.getBoundingClientRect();
+      return {
+        x: Math.round(r.left || 0),
+        y: Math.round(r.top || 0),
+        w: Math.max(0, Math.round(r.width || 0)),
+        h: Math.max(0, Math.round(r.height || 0))
+      };
+    }
+
+    function syncNativeHLSFrame() {
+      if (!isPlayingNativeHls || !isNativeApp()) return;
+      const modal = document.getElementById('playerModal');
+      const hidden = Boolean(!modal || modal.classList.contains('hidden'));
+      setNativeHlsFullscreenClass(!hidden && !isPlayerMinimized);
+      if (hidden) {
+        postNativeMessage({ action: 'nativeHLSHidden', hidden: true });
+        return;
+      }
+      const pinEl = document.getElementById('pinModal');
+      const timeUpEl = document.getElementById('timeUpOverlay');
+      const overlayCovering = Boolean((pinEl && !pinEl.classList.contains('hidden')) || (timeUpEl && !timeUpEl.classList.contains('hidden')));
+      postNativeMessage({ action: 'nativeHLSHidden', hidden: overlayCovering });
+      const rect = getNativeHlsStageRect();
+      postNativeMessage({
+        action: 'nativeHLSFrame',
+        x: rect.x,
+        y: rect.y,
+        w: rect.w,
+        h: rect.h,
+        isMini: Boolean(isPlayerMinimized)
+      });
+    }
+
+    function scheduleNativeHLSFrameSync() {
+      if (!isPlayingNativeHls) return;
+      if (nativeHlsSyncRaf) cancelAnimationFrame(nativeHlsSyncRaf);
+      nativeHlsSyncRaf = requestAnimationFrame(function () {
+        nativeHlsSyncRaf = 0;
+        syncNativeHLSFrame();
+      });
+    }
+
+    function stopNativeHLSPlayer() {
+      const wasActive = isPlayingNativeHls;
+      isPlayingNativeHls = false;
+      nativeHlsVideoId = '';
+      nativeHlsCur = 0;
+      nativeHlsDur = 0;
+      nativeHlsIsPlaying = false;
+      nativeHlsIsMuted = false;
+      setNativeHlsFullscreenClass(false);
+      if (wasActive && isNativeApp()) {
+        postNativeMessage({ action: 'nativeHLSStop' });
+      }
+    }
+
+    function pushIframeMaxQuality() {
+      if (!ytPlayer || typeof ytPlayer.getIframe !== 'function') return;
+      try {
+        const iframe = ytPlayer.getIframe();
+        if (!iframe || !iframe.contentWindow) return;
+        const ceiling = (isIpadNative() || !isNativeApp()) ? 'hd1440' : 'hd1080';
+        iframe.contentWindow.postMessage({ __kbxCmd: 'setMaxQuality', ceiling: ceiling }, '*');
+      } catch (e) {}
+    }
+
+    function fallbackFromNativeHLSToIframe(startSec, startPaused) {
+      const item = currentPlayingItem;
+      const failedYtId = nativeHlsVideoId || (item && item.ytId) || '';
+      if (failedYtId) nativeHlsFailedIds[failedYtId] = true;
+      stopNativeHLSPlayer();
+      if (!item || item.type === 'local' || isExternalDisplayConnected) return;
+      const modal = document.getElementById('playerModal');
+      if (!modal || modal.classList.contains('hidden')) return;
+
+      const ytCont = document.getElementById('ytPlayerContainer');
+      const ccBtn = document.getElementById('ccBtn');
+      if (ytCont) ytCont.classList.remove('hidden');
+      if (ccBtn) {
+        ccBtn.classList.remove('hidden');
+        ccBtn.classList.toggle('active', isCaptionsOn);
+      }
+      localResumeStartSec = Math.max(0, Math.floor(Number(startSec) || 0));
+      localResumeStartPaused = Boolean(startPaused || userPausedManually);
+
+      if (window.YT && window.YT.Player) {
+        ytApiReady = true;
+        mountYouTubePlayer(item);
+      } else {
+        pendingOpenItem = item;
+        ensureYouTubeApiLoaded();
+      }
+    }
+
+    window.__onNativeHLSEvent = function (ev) {
+      if (!ev || typeof ev !== 'object' || !isPlayingNativeHls) return;
+      if (ev.videoId && nativeHlsVideoId && ev.videoId !== nativeHlsVideoId) return;
+      if (typeof ev.cur === 'number' && isFinite(ev.cur)) nativeHlsCur = Math.max(0, ev.cur);
+      if (typeof ev.dur === 'number' && isFinite(ev.dur) && ev.dur > 0) nativeHlsDur = ev.dur;
+
+      if (ev.event === 'ready') {
+        hidePlayerError();
+        nativeHlsIsPlaying = Boolean(ev.playing);
+        updatePlayPauseIcon(nativeHlsIsPlaying);
+        setPausedOverlay(!nativeHlsIsPlaying);
+        syncSeekUI(nativeHlsCur, nativeHlsDur);
+        syncNativeHLSFrame();
+        if (nativeHlsIsPlaying) {
+          wtStartOrTick(false);
+          showHud(true);
+        } else {
+          showHud(false);
+        }
+        pushNativeNowPlaying(nativeHlsIsPlaying, nativeHlsCur, nativeHlsDur, true);
+        return;
+      }
+      if (ev.event === 'time') {
+        if (typeof ev.playing === 'boolean') nativeHlsIsPlaying = ev.playing;
+        syncSeekUI(nativeHlsCur, nativeHlsDur);
+        return;
+      }
+      if (ev.event === 'state') {
+        const st = ev.state;
+        if (st === 'playing') {
+          nativeHlsIsPlaying = true;
+          hidePlayerError();
+          updatePlayPauseIcon(true);
+          wtStartOrTick(false);
+          setPausedOverlay(false);
+          showHud(true);
+          pushNativeNowPlaying(true, nativeHlsCur, nativeHlsDur, false);
+        } else if (st === 'buffering') {
+          hidePlayerError();
+          setPausedOverlay(false);
+        } else if (st === 'paused') {
+          nativeHlsIsPlaying = false;
+          wtStopAndFlush();
+          saveWatchProgress(true, nativeHlsCur, nativeHlsDur);
+          updatePlayPauseIcon(false);
+          setPausedOverlay(true);
+          showHud(false);
+          pushNativeNowPlaying(false, nativeHlsCur, nativeHlsDur, true);
+        }
+        return;
+      }
+      if (ev.event === 'ended') {
+        nativeHlsIsPlaying = false;
+        wtStopAndFlush();
+        if (!isLooping) markWatchProgressCompleted(currentPlayingItem, watchAudience, nativeHlsDur);
+        if (isLooping) {
+          nativeHlsCur = 0;
+          postNativeMessage({ action: 'nativeHLSSeek', time: 0 });
+          postNativeMessage({ action: 'nativeHLSResume' });
+        } else if (state.autoPlayNext !== false && getFilteredVideos().length > 1) {
+          nextVideo();
+        } else {
+          updatePlayPauseIcon(false);
+          setPausedOverlay(true);
+          showHud(false);
+        }
+        return;
+      }
+      if (ev.event === 'error') {
+        fallbackFromNativeHLSToIframe(nativeHlsCur, userPausedManually);
+      }
+    };
 
     function setPlayerBackdrop(active) {
       if (active) {
@@ -6863,6 +7079,7 @@
       } else {
         document.documentElement.classList.remove('player-black-bg');
         document.body.classList.remove('player-black-bg');
+        setNativeHlsFullscreenClass(false);
         try {
           window.scrollTo(0, savedScrollY || 0);
         } catch (e) {}
@@ -6882,6 +7099,9 @@
         const vid = document.getElementById('localVideoEl');
         return (vid && isFinite(vid.currentTime)) ? vid.currentTime : 0;
       }
+      if (isCurrentNativeHls()) {
+        return (isFinite(nativeHlsCur) && nativeHlsCur > 0) ? nativeHlsCur : 0;
+      }
       try {
         if (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
           const t = ytPlayer.getCurrentTime();
@@ -6895,6 +7115,9 @@
       if (isCurrentLocal()) {
         const vid = document.getElementById('localVideoEl');
         return vid ? Boolean(vid.paused) : false;
+      }
+      if (isCurrentNativeHls()) {
+        return !nativeHlsIsPlaying;
       }
       try {
         if (ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
@@ -6945,6 +7168,7 @@
     function stopLocalPlayersOnly() {
       stopSeekPolling();
       clearTimeout(autoPlayCheckTimer);
+      stopNativeHLSPlayer();
       if (ytPlayer && ytPlayerReady) {
         try {
           if (ytPlayer.pauseVideo) ytPlayer.pauseVideo();
@@ -7075,6 +7299,9 @@
         const vid = document.getElementById('localVideoEl');
         return Boolean(vid && !vid.paused && !vid.ended);
       }
+      if (isCurrentNativeHls()) {
+        return Boolean(nativeHlsIsPlaying);
+      }
       try {
         if (ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
           return ytPlayer.getPlayerState() === 1;
@@ -7200,6 +7427,14 @@
         showHud(isPlayerCurrentlyPlaying());
         return;
       }
+      if (isCurrentNativeHls()) {
+        nativeHlsIsMuted = !nativeHlsIsMuted;
+        if (!nativeHlsIsMuted) { autoPlayMutedFallback = false; showUnmutePrompt(false); }
+        postNativeMessage({ action: 'nativeHLSMute', muted: nativeHlsIsMuted });
+        updateMuteButton(nativeHlsIsMuted);
+        showHud(isPlayerCurrentlyPlaying());
+        return;
+      }
       if (!ytPlayer) return;
       try {
         if (ytPlayer.isMuted && ytPlayer.isMuted()) {
@@ -7265,7 +7500,7 @@
     }
 
     function toggleSubtitles() {
-      if (isCurrentLocal()) return;
+      if (isCurrentLocal() || isCurrentNativeHls()) return;
       isCaptionsOn = !isCaptionsOn;
       const btn = document.getElementById('ccBtn');
       if (btn) btn.classList.toggle('active', isCaptionsOn);
@@ -7322,6 +7557,12 @@
           if (isCurrentLocal()) {
             const vid = document.getElementById('localVideoEl');
             if (vid && vid.muted) { vid.muted = false; updateMuteButton(false); }
+          } else if (isCurrentNativeHls()) {
+            if (nativeHlsIsMuted) {
+              nativeHlsIsMuted = false;
+              postNativeMessage({ action: 'nativeHLSMute', muted: false });
+              updateMuteButton(false);
+            }
           } else if (ytPlayer && ytPlayer.isMuted && ytPlayer.isMuted()) {
             try { ytPlayer.unMute(); updateMuteButton(false); } catch (e) {}
           }
@@ -7365,6 +7606,9 @@
       if (isCurrentLocal()) {
         const vid = document.getElementById('localVideoEl');
         return (vid && isFinite(vid.duration) && vid.duration > 0) ? vid.duration : 0;
+      }
+      if (isCurrentNativeHls()) {
+        return (isFinite(nativeHlsDur) && nativeHlsDur > 0) ? nativeHlsDur : 0;
       }
       try {
         if (ytPlayer && typeof ytPlayer.getDuration === 'function') {
@@ -8218,6 +8462,11 @@
           vid.currentTime = Math.min(vid.duration, target);
           saveWatchProgress(true, vid.currentTime, vid.duration);
         }
+      } else if (isCurrentNativeHls()) {
+        nativeHlsCur = target;
+        syncSeekUI(target, nativeHlsDur);
+        saveWatchProgress(true, target, nativeHlsDur);
+        postNativeMessage({ action: 'nativeHLSSeek', time: target });
       } else if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
         try { ytPlayer.seekTo(target, true); } catch (e) {}
         saveWatchProgress(true, target, getCurrentPlaybackDuration());
@@ -8248,6 +8497,14 @@
         const next = Math.max(0, Math.min(dur || (vid.currentTime + delta), vid.currentTime + delta));
         vid.currentTime = next;
         syncSeekUI(next, dur);
+        showHud(isPlayerCurrentlyPlaying());
+        return;
+      }
+      if (isCurrentNativeHls()) {
+        const next = Math.max(0, nativeHlsDur > 0 ? Math.min(nativeHlsDur, nativeHlsCur + delta) : (nativeHlsCur + delta));
+        nativeHlsCur = next;
+        syncSeekUI(next, nativeHlsDur);
+        postNativeMessage({ action: 'nativeHLSSeek', time: next });
         showHud(isPlayerCurrentlyPlaying());
         return;
       }
@@ -8297,6 +8554,24 @@
           userPausedManually = true;
           clearTimeout(autoPlayCheckTimer);
           vid.pause();
+        }
+        return;
+      }
+      if (isCurrentNativeHls()) {
+        if (nativeHlsIsPlaying) {
+          userPausedManually = true;
+          nativeHlsIsPlaying = false;
+          updatePlayPauseIcon(false);
+          setPausedOverlay(true);
+          showHud(false);
+          postNativeMessage({ action: 'nativeHLSPause' });
+        } else {
+          userPausedManually = false;
+          nativeHlsIsPlaying = true;
+          updatePlayPauseIcon(true);
+          setPausedOverlay(false);
+          showHud(true);
+          postNativeMessage({ action: 'nativeHLSResume' });
         }
         return;
       }
@@ -8524,6 +8799,7 @@
               }
             } catch (e) {}
             if (isCaptionsOn) applyCaptionsPreference();
+            pushIframeMaxQuality();
             startSeekPolling();
             if (!userPausedManually) scheduleAutoPlaySafeguard();
           },
@@ -8556,10 +8832,12 @@
                 }
               } catch (e) {}
               applyCaptionsPreference();
+              pushIframeMaxQuality();
               showHud(true);
             } else if (st === 3) {
               hidePlayerError();
               setPausedOverlay(false);
+              pushIframeMaxQuality();
             } else if (st === 2) {
               wtStopAndFlush();
               saveWatchProgress(true);
@@ -8703,8 +8981,10 @@
       updateMiniPlayerMeta();
       requestAnimationFrame(function () {
         fitPlayerToViewport(true);
+        syncNativeHLSFrame();
         updateQuickScrollFab();
       });
+      setTimeout(syncNativeHLSFrame, 150);
     }
 
     function expandMiniPlayer() {
@@ -8716,6 +8996,7 @@
       modal.classList.remove('minimized');
       document.documentElement.classList.remove('has-mini-player');
       setPlayerBackdrop(true);
+      setNativeHlsFullscreenClass(true);
       updateQuickScrollFab();
       lastModalBoxKey = '';
       lastFitWidth = 0;
@@ -8724,7 +9005,11 @@
       applyPlayerSidebarState();
       renderPlayerSidebar(true);
       syncPlayerModalViewport(true);
-      requestAnimationFrame(function () { syncPlayerModalViewport(true); });
+      requestAnimationFrame(function () {
+        syncPlayerModalViewport(true);
+        syncNativeHLSFrame();
+      });
+      setTimeout(syncNativeHLSFrame, 150);
       startPlayerViewportWatch();
       showHud(isPlayerCurrentlyPlaying());
     }
@@ -8845,6 +9130,7 @@
       }
 
       if (item.type === 'local') {
+        stopNativeHLSPlayer();
         if (ytPlayer && ytPlayerReady) {
           try { ytPlayer.pauseVideo(); ytPlayer.stopVideo(); } catch (e) {}
         }
@@ -8873,7 +9159,54 @@
         return;
       }
 
-      // YouTube video or playlist — Adaptive Bitrate (Auto) managed natively by YouTube IFrame Player
+      // v43 (Phương án 2): iPhone 7 Plus (1080p) & iPhone XS Max (1440p/1080p) -> Native AVPlayerLayer HLS HD
+      if (shouldUseNativeHLS(item)) {
+        stopSeekPolling();
+        releaseLocalVideo();
+        destroyYouTubePlayer();
+        locCont.classList.add('hidden');
+        ytCont.classList.add('hidden');
+        ccBtn.classList.add('hidden');
+
+        const startSec = localResumeStartSec > 0 ? Math.floor(localResumeStartSec) : 0;
+        const startPaused = Boolean(localResumeStartPaused);
+        localResumeStartSec = 0;
+        localResumeStartPaused = false;
+
+        isPlayingNativeHls = true;
+        nativeHlsVideoId = item.ytId;
+        nativeHlsCur = startSec;
+        nativeHlsDur = 0;
+        nativeHlsIsPlaying = !startPaused;
+        nativeHlsIsMuted = false;
+        updateMuteButton(false);
+        setNativeHlsFullscreenClass(!isPlayerMinimized);
+
+        if (startPaused) {
+          userPausedManually = true;
+          updatePlayPauseIcon(false);
+          setPausedOverlay(true);
+          showHud(false);
+        }
+
+        const stageRect = getNativeHlsStageRect();
+        postNativeMessage({
+          action: 'nativeHLSPlay',
+          videoId: item.ytId,
+          startSec: startSec,
+          paused: startPaused,
+          muted: false,
+          isMini: Boolean(isPlayerMinimized),
+          frame: stageRect
+        });
+        scheduleNativeHLSFrameSync();
+        setTimeout(syncNativeHLSFrame, 120);
+        setTimeout(syncNativeHLSFrame, 320);
+        return;
+      }
+
+      // iPad Pro (Desktop MSE up to 1440p/2K), playlists, desktop web, or iPhone IFrame fallback
+      stopNativeHLSPlayer();
       releaseLocalVideo();
       locCont.classList.add('hidden');
       ytCont.classList.remove('hidden');
@@ -8894,6 +9227,7 @@
           } else {
             ytPlayer.loadVideoById({ videoId: item.ytId, startSeconds: resumeSec });
           }
+          pushIframeMaxQuality();
           if (startPaused) {
             userPausedManually = true;
             setTimeout(function () { try { if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {} }, 250);
@@ -8945,6 +9279,7 @@
       hidePlayerError();
       setPausedOverlay(false);
 
+      stopNativeHLSPlayer();
       if (ytPlayer && ytPlayerReady) {
         try {
           if (ytPlayer.pauseVideo) ytPlayer.pauseVideo();
@@ -9416,12 +9751,14 @@
       document.getElementById('pinError').textContent = '';
       renderPinDots(false);
       document.getElementById('pinModal').classList.remove('hidden');
+      syncNativeHLSFrame();
     }
 
     function closePinModal(skipPlayerResume) {
       pinBuffer = '';
       isCheckingPin = false;
       document.getElementById('pinModal').classList.add('hidden');
+      syncNativeHLSFrame();
       if (!skipPlayerResume && pinInPlayerContext && pinInPlayerContext.active) {
         const shouldResume = Boolean(pinInPlayerContext.wasPlaying);
         pinInPlayerContext = null;
@@ -9646,6 +9983,11 @@
         }
         return;
       }
+      if (isCurrentNativeHls()) {
+        nativeHlsIsPlaying = true;
+        postNativeMessage({ action: 'nativeHLSResume' });
+        return;
+      }
       if (ytPlayer && typeof ytPlayer.playVideo === 'function') {
         try { ytPlayer.playVideo(); } catch (e) {}
       }
@@ -9658,6 +10000,11 @@
         if (vid && !vid.paused) {
           try { vid.pause(); } catch (e) {}
         }
+        return;
+      }
+      if (isCurrentNativeHls()) {
+        nativeHlsIsPlaying = false;
+        postNativeMessage({ action: 'nativeHLSPause' });
         return;
       }
       if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
@@ -9766,6 +10113,8 @@
         } else if (isCurrentLocal()) {
           const v = document.getElementById('localVideoEl');
           if (v && isFinite(v.duration)) dur = v.duration;
+        } else if (isCurrentNativeHls()) {
+          dur = nativeHlsDur || 0;
         } else if (ytPlayer && typeof ytPlayer.getDuration === 'function') {
           try { dur = ytPlayer.getDuration() || 0; } catch (e) {}
         }
@@ -9890,6 +10239,9 @@
               vid.currentTime = Math.max(0, clamped);
             } catch (e) {}
           }
+        } else if (isCurrentNativeHls()) {
+          nativeHlsCur = targetSec;
+          postNativeMessage({ action: 'nativeHLSSeek', time: targetSec });
         } else if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
           try { ytPlayer.seekTo(targetSec, true); } catch (e) {}
         }
@@ -9902,7 +10254,7 @@
         bgResumeRetryTimer = setTimeout(function () {
           const m = document.getElementById('playerModal');
           if (!isAppInBackground && currentPlayingItem && m && !m.classList.contains('hidden') && !userPausedManually && !isPlayerCurrentlyPlaying()) {
-            if (!isCurrentLocal() && ytPlayer && typeof ytPlayer.seekTo === 'function' && targetSec >= 1) {
+            if (!isCurrentLocal() && !isCurrentNativeHls() && ytPlayer && typeof ytPlayer.seekTo === 'function' && targetSec >= 1) {
               try { ytPlayer.seekTo(targetSec, true); } catch (e) {}
             }
             playActivePlayerNow();
@@ -11950,7 +12302,7 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '42',
+        version: '43',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
@@ -11981,7 +12333,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v42-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v43-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -11989,7 +12341,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v42-backup.json';
+        a.download = 'kenh-be-xem-v43-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -12032,7 +12384,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v42-full-backup.zip',
+          filename: 'kenh-be-xem-v43-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -12292,7 +12644,7 @@
         document.documentElement.classList.add('is-native-app');
         if (isIpadNative()) document.documentElement.classList.add('is-ipad-native');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v42 • iPad/iPhone độc lập • YouTube Auto ABR, Volume HUD & Timer sát mép';
+        if (subEl) subEl.textContent = 'Phiên bản v43 • Max độ phân giải (iPhone AVPlayer HD, iPad 2K & TV 4K)';
       }
       loadFsPreference();
       injectWebAppManifest();
