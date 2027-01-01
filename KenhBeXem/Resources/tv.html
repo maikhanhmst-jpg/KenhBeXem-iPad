@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Kênh Bé Xem — Màn hình Tivi (v38)</title>
+  <title>Kênh Bé Xem — Màn hình Tivi (v39)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -297,6 +297,7 @@
       let isLooping = false;
       let isMuted = false;
       let isCaptionsOn = false;
+      let ytQualityPref = 'auto';
       let pollTimer = null;
       let pendingYtSeekSec = 0;
       let pendingLocalSeekSec = 0;
@@ -484,6 +485,20 @@
         } catch (e) {}
       }
 
+      function applyTVYouTubeQuality() {
+        try {
+          const iframe = document.querySelector('#tvYtContainer iframe');
+          if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage({ __kbxCmd: 'setYtQuality', quality: ytQualityPref || 'auto' }, '*');
+          }
+        } catch (e) {}
+        if (ytPlayer && ytPlayerReady && typeof ytPlayer.setPlaybackQuality === 'function') {
+          try {
+            ytPlayer.setPlaybackQuality(ytQualityPref === 'auto' ? 'hd1080' : ytQualityPref);
+          } catch (e) {}
+        }
+      }
+
       function playYouTubeCommand(cmd) {
         const item = cmd.item;
         if (!item) return;
@@ -532,6 +547,8 @@
                 }
               } catch (e) {}
               if (isCaptionsOn) applyCaptions();
+              applyTVYouTubeQuality();
+              setTimeout(applyTVYouTubeQuality, 700);
               startPolling();
             },
             onStateChange: function (ev) {
@@ -551,6 +568,7 @@
                 }
                 hideError();
                 applyCaptions();
+                applyTVYouTubeQuality();
                 emit({ event: 'state', state: 'playing', cur: cur, dur: dur });
               } else if (st === 2) {
                 emit({ event: 'state', state: 'paused', cur: cur, dur: dur });
@@ -715,6 +733,9 @@
           isMuted = Boolean(cmd.isMuted);
           isCaptionsOn = Boolean(cmd.isCaptionsOn);
           isLooping = Boolean(cmd.isLooping);
+          if (typeof cmd.ytQuality === 'string' && cmd.ytQuality) {
+            ytQualityPref = cmd.ytQuality;
+          }
           showMode('player');
           const ytCont = document.getElementById('tvYtContainer');
           const locCont = document.getElementById('tvLocalContainer');
@@ -778,6 +799,11 @@
         if (type === 'setCaptions') {
           isCaptionsOn = Boolean(cmd.enabled);
           applyCaptions();
+          return;
+        }
+        if (type === 'setQuality') {
+          ytQualityPref = (typeof cmd.quality === 'string' && cmd.quality) ? cmd.quality : 'auto';
+          applyTVYouTubeQuality();
           return;
         }
         if (type === 'prevInPlaylist' && ytPlayer && ytPlayerReady && ytPlayer.previousVideo) {

@@ -22,7 +22,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneWillResignActive(_ scene: UIScene) {
-        // Never reconfigure AVAudioSession here; let foreground WKWebView stay uninterrupted.
+        // v39 Hướng 1: Silently pre-seek warm AVPlayer during lock/swipe animation (never touches AVAudioSession!)
+        rootWebVC?.handleWillResignActive()
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {

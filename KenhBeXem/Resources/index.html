@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v38)</title>
+  <title>Kênh Bé Xem (v39)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1295,6 +1295,231 @@
       background: var(--primary-bright);
       border-color: #FFFFFF;
       color: #FFFFFF;
+    }
+
+    /* v39: Nút tăng/giảm âm lượng gọn trong Player HUD (tự khóa khi xuất HDMI) */
+    .hud-vol-group {
+      height: 44px;
+      border-radius: 15px;
+      border: 1.5px solid rgba(255, 255, 255, 0.26);
+      background: rgba(15, 36, 56, 0.72);
+      display: inline-flex;
+      align-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .hud-vol-btn {
+      min-width: 38px;
+      height: 100%;
+      padding: 0 8px;
+      border: 0;
+      background: transparent;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s ease, transform 0.12s ease;
+    }
+
+    .hud-vol-btn:active {
+      background: rgba(255, 255, 255, 0.2);
+      transform: scale(0.94);
+    }
+
+    .hud-vol-pct {
+      min-width: 40px;
+      padding: 0 3px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.94);
+      border-left: 1px solid rgba(255, 255, 255, 0.14);
+      border-right: 1px solid rgba(255, 255, 255, 0.14);
+      line-height: 22px;
+      user-select: none;
+    }
+
+    .hud-vol-group.is-hdmi-disabled {
+      opacity: 0.56;
+      border-style: dashed;
+      border-color: rgba(255, 255, 255, 0.26);
+      background: rgba(15, 36, 56, 0.46);
+    }
+
+    .hud-vol-group.is-hdmi-disabled .hud-vol-btn {
+      color: rgba(255, 255, 255, 0.65);
+    }
+
+    .hud-vol-group.is-hdmi-disabled .hud-vol-pct {
+      min-width: 46px;
+      color: #FDE68A;
+      font-size: 11.5px;
+    }
+
+    /* v39: Nút & menu chọn độ phân giải YouTube */
+    .hud-quality-btn {
+      min-width: 68px;
+      padding: 0 11px;
+      white-space: nowrap;
+    }
+
+    #qualityPopover {
+      position: absolute;
+      inset: 0;
+      z-index: 68;
+      background: rgba(6, 15, 26, 0.56);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .qp-card {
+      width: min(312px, 100%);
+      max-height: 100%;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 20px;
+      background: rgba(12, 29, 46, 0.97);
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.64);
+      padding: 12px;
+      color: #FFFFFF;
+    }
+
+    .qp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 4px 8px 4px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .qp-title {
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+    }
+
+    .qp-live {
+      font-size: 11px;
+      font-weight: 800;
+      color: #7DD3FC;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .qp-close-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .qp-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .qp-opt {
+      width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #FFFFFF;
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    .qp-opt:active {
+      transform: scale(0.98);
+    }
+
+    .qp-opt.active {
+      background: rgba(0, 180, 216, 0.28);
+      border-color: rgba(125, 211, 252, 0.85);
+    }
+
+    .qp-opt-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .qp-opt-label {
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+
+    .qp-opt-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.72);
+      line-height: 1.3;
+    }
+
+    .qp-opt-check {
+      font-size: 14px;
+      font-weight: 900;
+      color: #7DD3FC;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 640px) {
+      .controls-row {
+        gap: 6px;
+      }
+      .hud-btn {
+        min-width: 40px;
+        height: 40px;
+        padding: 0 8px;
+        font-size: 12px;
+        border-radius: 13px;
+      }
+      .hud-btn.primary {
+        min-width: 48px;
+        height: 44px;
+      }
+      .hud-vol-group {
+        height: 40px;
+        border-radius: 13px;
+      }
+      .hud-vol-btn {
+        min-width: 34px;
+        padding: 0 6px;
+        font-size: 12px;
+      }
+      .hud-vol-pct {
+        min-width: 36px;
+        font-size: 11.5px;
+      }
     }
 
     /* ==================== PARENT VIEW ==================== */
@@ -2740,6 +2965,7 @@
     #playerModal.minimized #pausedOverlay,
     #playerModal.minimized #playerTouchShield,
     #playerModal.minimized #playerErrorOverlay,
+    #playerModal.minimized #qualityPopover,
     #playerModal.minimized #unmutePromptBtn {
       display: none !important;
     }
@@ -3027,7 +3253,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v38</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v39</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -3184,7 +3410,15 @@
             <span id="autoPlayNextLabel">Auto: Bật</span>
           </button>
           <button id="ccBtn" type="button" class="hud-btn" onclick="toggleSubtitles()" aria-label="Phụ đề">CC</button>
+          <button id="qualityBtn" type="button" class="hud-btn hud-quality-btn" onclick="toggleQualityPopover(event)" aria-label="Chọn độ phân giải video" aria-haspopup="true" aria-expanded="false">
+            <span id="qualityBtnLabel">Auto · HD</span>
+          </button>
           <button id="muteBtn" type="button" class="hud-btn" onclick="toggleMute()" aria-label="Bật hoặc tắt tiếng">🔊</button>
+          <div id="hudVolumeGroup" class="hud-vol-group" role="group" aria-label="Tăng hoặc giảm âm lượng">
+            <button id="volDownBtn" type="button" class="hud-vol-btn" onclick="adjustPlayerVolume(-10)" aria-label="Giảm âm lượng">🔉−</button>
+            <span id="hudVolumePct" class="hud-vol-pct">100%</span>
+            <button id="volUpBtn" type="button" class="hud-vol-btn" onclick="adjustPlayerVolume(10)" aria-label="Tăng âm lượng">🔊+</button>
+          </div>
           <button id="playerFsBtn" type="button" class="hud-btn" onclick="togglePlayerFullscreen()" aria-label="Bật hoặc tắt toàn màn hình" title="Toàn màn hình">⛶</button>
         </div>
       </div>
@@ -3215,6 +3449,20 @@
       <div id="psList" class="ps-list"></div>
     </aside>
     </div>
+
+    <!-- v39: Menu chọn độ phân giải video YouTube (nổi trực tiếp trên #playerModal để luôn trọn vẹn trên cả iPhone màn hình dọc & ngang) -->
+    <div id="qualityPopover" class="hidden" role="dialog" aria-label="Chọn độ phân giải video" onclick="closeQualityPopover(); showHud(isPlayerCurrentlyPlaying());">
+      <div class="qp-card" role="menu" onclick="event.stopPropagation()">
+        <div class="qp-head">
+          <span class="qp-title">⚙️ Độ phân giải</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span id="qualityPopoverLive" class="qp-live">Auto</span>
+            <button type="button" class="qp-close-btn" onclick="closeQualityPopover(); showHud(isPlayerCurrentlyPlaying());" aria-label="Đóng">✕</button>
+          </div>
+        </div>
+        <div id="qualityPopoverList" class="qp-list"></div>
+      </div>
+    </div>
   </div>
 
   <!-- v26: Màn chạm để vào / quay lại toàn màn hình (iOS bắt buộc phải có 1 lần chạm mới được bật Fullscreen) -->
@@ -3232,7 +3480,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v38 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v39 • Lưu cục bộ trên thiết bị</p>
         </div>
         <div class="parent-header-actions">
           <button id="btnReturnParentHome" type="button" class="btn btn-return-home btn-return-parent" onclick="openParentWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Bố Mẹ</span></button>
@@ -3783,9 +4031,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v38';
+    const STORAGE_KEY = 'kenh_be_xem_state_v39';
     const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v38',
       'kenh_be_xem_state_v37',
       'kenh_be_xem_state_v36',
       'kenh_be_xem_state_v35',
@@ -3834,6 +4083,7 @@
       return {
         pin: DEFAULT_PIN,
         autoPlayNext: true,
+        ytQualityPref: 'auto',
         bgAudioParent: true,
         bgAudioKid: false,
         timerLimitMin: DEFAULT_TIMER_MIN,
@@ -3913,11 +4163,14 @@
     let quickScrollIdleTimer = null;
     // v34: Keep Player open & paused when unlocking Kid Discover PIN from inside Player
     let pinInPlayerContext = null; // { active: true, wasPlaying: boolean }
-    // v37/v38: Mini Player + Native AVPlayer Background Audio runtime state
+    // v37/v38/v39: Mini Player + Native AVPlayer Background Audio + Volume & Quality runtime state
     let isPlayerMinimized = false;
     let bgAudioKeptPlayingInBg = false;
     let bgReturnFallbackTimer = null;
     let lastNowPlayingSyncAt = 0;
+    let currentSystemVolumePct = 100;
+    let isQualityPopoverOpen = false;
+    let ytQualityRuntime = { videoId: '', available: [], current: '', actualHeight: 0 };
 
     // YouTube IFrame API state
     let ytApiInjected = false;
@@ -4436,9 +4689,14 @@
           ? rawParent.playlists.filter(function (pl) { return pl && pl.listId; })
           : [];
 
+        const validQuals = { auto: 1, hd2160: 1, hd1440: 1, hd1080: 1, hd720: 1, large: 1, medium: 1, small: 1 };
+        const rawQual = typeof parsed.ytQualityPref === 'string' ? parsed.ytQualityPref.toLowerCase().trim() : 'auto';
+        const ytQualityPref = validQuals[rawQual] ? rawQual : 'auto';
+
         return {
           pin: pin,
           autoPlayNext: typeof parsed.autoPlayNext === 'boolean' ? parsed.autoPlayNext : true,
+          ytQualityPref: ytQualityPref,
           bgAudioParent: typeof parsed.bgAudioParent === 'boolean' ? parsed.bgAudioParent : true,
           bgAudioKid: typeof parsed.bgAudioKid === 'boolean' ? parsed.bgAudioKid : false,
           timerLimitMin: timerLimitMin,
@@ -5221,8 +5479,8 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Kênh Bố Mẹ <span class="v-badge">v38</span>'
-          : 'Kênh Của Bé <span class="v-badge">v38</span>';
+          ? 'Kênh Bố Mẹ <span class="v-badge">v39</span>'
+          : 'Kênh Của Bé <span class="v-badge">v39</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
@@ -6153,7 +6411,7 @@
 
     function isPlayerInteractiveTarget(target) {
       if (!target || typeof target.closest !== 'function') return false;
-      return Boolean(target.closest('button, input, select, textarea, a, label, [onclick], [role="button"]'));
+      return Boolean(target.closest('button, input, select, textarea, a, label, [onclick], [role="button"], #qualityPopover'));
     }
 
     function scheduleViewportSync(force) {
@@ -6253,8 +6511,9 @@
         // v38: Chỉ khóa vuốt/cuộn khi trình phát đang MỞ TOÀN MÀN HÌNH (khi thu nhỏ Mini Player, cho phép vuốt/chạm Trang chủ bình thường!)
         if (isPlayerModalFullOpen()) {
           if (e.target && e.target.id === 'seekSlider') return;
-          // v26: cho phép cuộn danh sách video trong cột bên cạnh
+          // v26/v39: cho phép cuộn danh sách video trong cột bên cạnh và menu chọn độ phân giải
           if (isInsidePlayerSidebar(e.target)) return;
+          if (e.target && typeof e.target.closest === 'function' && e.target.closest('#qualityPopover')) return;
           if (e.touches && e.touches.length === 1) {
             const dx = Math.abs(e.touches[0].clientX - modalTouchStartX);
             const dy = Math.abs(e.touches[0].clientY - modalTouchStartY);
@@ -6768,6 +7027,7 @@
         isMuted: tvIsMuted,
         isCaptionsOn: isCaptionsOn,
         isLooping: isLooping,
+        ytQuality: state.ytQualityPref || 'auto',
         kidTimerDeadlineMs: getActiveKidTimerDeadlineMs()
       };
     }
@@ -6802,6 +7062,7 @@
 
       isExternalDisplayConnected = next;
       document.documentElement.classList.toggle('hdmi-connected', next);
+      updateVolumeControlsUI();
       updateMiniPlayerMeta();
       syncNativeBackgroundAudioConfig();
 
@@ -6919,9 +7180,9 @@
       if (topHud) topHud.classList.remove('hud-hidden');
       if (botHud) botHud.classList.remove('hud-hidden');
       clearTimeout(hudHideTimer);
-      if (autoHide && !isScrubbing) {
+      if (autoHide && !isScrubbing && !isQualityPopoverOpen) {
         hudHideTimer = setTimeout(function () {
-          if (isPlayerCurrentlyPlaying() && !isScrubbing) {
+          if (isPlayerCurrentlyPlaying() && !isScrubbing && !isQualityPopoverOpen) {
             hideHud();
           }
         }, 3500);
@@ -6930,6 +7191,7 @@
 
     function hideHud() {
       isHudVisible = false;
+      closeQualityPopover();
       const topHud = document.getElementById('playerTopHud');
       const botHud = document.getElementById('playerBottomHud');
       if (topHud) topHud.classList.add('hud-hidden');
@@ -6938,6 +7200,11 @@
     }
 
     function toggleHudOnTap() {
+      if (isQualityPopoverOpen) {
+        closeQualityPopover();
+        showHud(isPlayerCurrentlyPlaying());
+        return;
+      }
       if (isHudVisible && isPlayerCurrentlyPlaying()) {
         hideHud();
       } else {
@@ -7104,6 +7371,283 @@
       }
       showToast(isCaptionsOn ? '💬 Đã bật phụ đề' : 'Đã tắt phụ đề');
       showHud(isPlayerCurrentlyPlaying());
+    }
+
+    // ==================== v39: VOLUME CONTROLS (+/- WITH HDMI HARDWARE LOCK) ====================
+    function updateVolumeControlsUI() {
+      const grp = document.getElementById('hudVolumeGroup');
+      const pctEl = document.getElementById('hudVolumePct');
+      const downBtn = document.getElementById('volDownBtn');
+      const upBtn = document.getElementById('volUpBtn');
+      const hdmiLocked = Boolean(isExternalDisplayConnected);
+      if (grp) {
+        grp.classList.toggle('is-hdmi-disabled', hdmiLocked);
+        grp.title = hdmiLocked
+          ? 'Đang xuất HDMI — hãy chỉnh âm lượng bằng điều khiển Tivi'
+          : 'Tăng hoặc giảm âm lượng';
+      }
+      if (downBtn) downBtn.setAttribute('aria-disabled', hdmiLocked ? 'true' : 'false');
+      if (upBtn) upBtn.setAttribute('aria-disabled', hdmiLocked ? 'true' : 'false');
+      if (pctEl) {
+        pctEl.textContent = hdmiLocked ? '📺 TV' : (Math.max(0, Math.min(100, Math.round(currentSystemVolumePct))) + '%');
+      }
+    }
+
+    window.__onNativeVolumeChanged = function (info) {
+      if (!info || typeof info !== 'object') return;
+      if (typeof info.volume === 'number' && isFinite(info.volume)) {
+        currentSystemVolumePct = Math.max(0, Math.min(100, Math.round(info.volume)));
+      }
+      updateVolumeControlsUI();
+    };
+
+    function adjustPlayerVolume(deltaPct) {
+      const step = Number(deltaPct) || 0;
+      if (isExternalDisplayConnected) {
+        showToast('📺 Đang xuất HDMI — hãy chỉnh âm lượng bằng điều khiển Tivi (giới hạn phần cứng iOS/iPadOS).');
+        showHud(isPlayerCurrentlyPlaying());
+        return;
+      }
+      const nextPct = Math.max(0, Math.min(100, Math.round(currentSystemVolumePct + step)));
+      if (isNativeApp()) {
+        currentSystemVolumePct = nextPct;
+        updateVolumeControlsUI();
+        postNativeMessage({ action: 'adjustVolume', delta: step / 100 });
+        if (step > 0) {
+          if (isCurrentLocal()) {
+            const vid = document.getElementById('localVideoEl');
+            if (vid && vid.muted) { vid.muted = false; updateMuteButton(false); }
+          } else if (ytPlayer && ytPlayer.isMuted && ytPlayer.isMuted()) {
+            try { ytPlayer.unMute(); updateMuteButton(false); } catch (e) {}
+          }
+        }
+        showHud(isPlayerCurrentlyPlaying());
+        return;
+      }
+      // Web browser fallback
+      currentSystemVolumePct = nextPct;
+      if (isCurrentLocal()) {
+        const vid = document.getElementById('localVideoEl');
+        if (vid) {
+          try { vid.volume = nextPct / 100; } catch (e) {}
+          if (nextPct > 0 && vid.muted) { vid.muted = false; updateMuteButton(false); }
+        }
+      } else if (ytPlayer && typeof ytPlayer.setVolume === 'function') {
+        try {
+          ytPlayer.setVolume(nextPct);
+          if (nextPct > 0 && ytPlayer.isMuted && ytPlayer.isMuted()) {
+            ytPlayer.unMute();
+            updateMuteButton(false);
+          }
+        } catch (e) {}
+      }
+      updateVolumeControlsUI();
+      showHud(isPlayerCurrentlyPlaying());
+    }
+
+    // ==================== v39: YOUTUBE QUALITY PICKER (AUTO = HIGHEST POSSIBLE BY NETWORK) ====================
+    const YT_QUALITY_OPTIONS = [
+      { id: 'auto', shortLabel: 'Auto', label: '✨ Auto (Ưu tiên cao nhất)', sub: 'Tự chọn độ phân giải cao nhất theo tốc độ mạng' },
+      { id: 'hd2160', shortLabel: '4K', label: '2160p (4K)', sub: 'Siêu nét (cần mạng rất nhanh)' },
+      { id: 'hd1440', shortLabel: '2K', label: '1440p (2K)', sub: 'Rất nét' },
+      { id: 'hd1080', shortLabel: '1080p', label: '1080p (Full HD)', sub: 'Sắc nét chuẩn Full HD' },
+      { id: 'hd720', shortLabel: '720p', label: '720p (HD)', sub: 'Cân bằng nét và mượt' },
+      { id: 'large', shortLabel: '480p', label: '480p', sub: 'Tiết kiệm dung lượng' },
+      { id: 'medium', shortLabel: '360p', label: '360p', sub: 'Mạng yếu / ổn định' },
+      { id: 'small', shortLabel: '240p', label: '240p', sub: 'Rất nhẹ' }
+    ];
+
+    function normalizeYouTubeQualityPref(q) {
+      const s = String(q || 'auto').toLowerCase().trim();
+      for (let i = 0; i < YT_QUALITY_OPTIONS.length; i++) {
+        if (YT_QUALITY_OPTIONS[i].id === s) return s;
+      }
+      return 'auto';
+    }
+
+    function qualityIdToShortLabel(q) {
+      const s = String(q || '').toLowerCase();
+      if (s === 'highres' || s === 'hd2160') return '4K';
+      if (s === 'hd1440') return '2K';
+      if (s === 'hd1080') return '1080p';
+      if (s === 'hd720') return '720p';
+      if (s === 'large') return '480p';
+      if (s === 'medium') return '360p';
+      if (s === 'small') return '240p';
+      if (s === 'tiny') return '144p';
+      return '';
+    }
+
+    function heightToQualityLabel(h) {
+      const n = Number(h) || 0;
+      if (n >= 2000) return '4K';
+      if (n >= 1300) return '2K';
+      if (n >= 950) return '1080p';
+      if (n >= 650) return '720p';
+      if (n >= 430) return '480p';
+      if (n >= 310) return '360p';
+      if (n >= 200) return '240p';
+      if (n >= 100) return '144p';
+      return '';
+    }
+
+    function getLiveQualityDisplayText() {
+      const byH = heightToQualityLabel(ytQualityRuntime.actualHeight);
+      if (byH) return byH;
+      return qualityIdToShortLabel(ytQualityRuntime.current);
+    }
+
+    function updateQualityButtonUI() {
+      const pref = normalizeYouTubeQualityPref(state.ytQualityPref);
+      const btn = document.getElementById('qualityBtn');
+      const lbl = document.getElementById('qualityBtnLabel');
+      const livePill = document.getElementById('qualityPopoverLive');
+      const live = getLiveQualityDisplayText();
+      if (lbl) {
+        if (pref === 'auto') {
+          lbl.textContent = live ? ('Auto · ' + live) : 'Auto · HD';
+        } else {
+          lbl.textContent = qualityIdToShortLabel(pref) || pref;
+        }
+      }
+      if (btn) {
+        btn.classList.toggle('active', pref !== 'auto' || isQualityPopoverOpen);
+        btn.setAttribute('aria-expanded', isQualityPopoverOpen ? 'true' : 'false');
+      }
+      if (livePill) {
+        if (live) {
+          livePill.textContent = 'Đang phát: ' + live;
+        } else {
+          livePill.textContent = pref === 'auto' ? 'Ưu tiên cao nhất' : (qualityIdToShortLabel(pref) || 'Auto');
+        }
+      }
+    }
+
+    function renderQualityPopoverOptions() {
+      const listEl = document.getElementById('qualityPopoverList');
+      if (!listEl) return;
+      const pref = normalizeYouTubeQualityPref(state.ytQualityPref);
+      const avail = Array.isArray(ytQualityRuntime.available) ? ytQualityRuntime.available : [];
+      const concreteAvail = avail.filter(function (x) { return x && x !== 'auto'; });
+      const opts = YT_QUALITY_OPTIONS.filter(function (opt) {
+        if (opt.id === 'auto') return true;
+        if (!concreteAvail.length) return true;
+        return concreteAvail.indexOf(opt.id) !== -1 || opt.id === pref;
+      });
+      listEl.innerHTML = opts.map(function (opt) {
+        const isSel = opt.id === pref;
+        return (
+          '<button type="button" class="qp-opt' + (isSel ? ' active' : '') + '" role="menuitemradio" aria-checked="' + (isSel ? 'true' : 'false') + '" onclick="selectYouTubeQuality(\'' + opt.id + '\')">' +
+            '<span class="qp-opt-main">' +
+              '<span class="qp-opt-label">' + escapeHtml(opt.label) + '</span>' +
+              '<span class="qp-opt-sub">' + escapeHtml(opt.sub) + '</span>' +
+            '</span>' +
+            '<span class="qp-opt-check">' + (isSel ? '✓' : '') + '</span>' +
+          '</button>'
+        );
+      }).join('');
+      updateQualityButtonUI();
+    }
+
+    function openQualityPopover() {
+      if (isCurrentLocal()) return;
+      const pop = document.getElementById('qualityPopover');
+      if (!pop) return;
+      isQualityPopoverOpen = true;
+      renderQualityPopoverOptions();
+      pop.classList.remove('hidden');
+      updateQualityButtonUI();
+      showHud(false);
+      // Request fresh quality info from YouTube iframe
+      try {
+        const iframe = document.querySelector('#ytPlayerContainer iframe');
+        if (iframe && iframe.contentWindow) {
+          iframe.contentWindow.postMessage({ __kbxCmd: 'queryYtQuality' }, '*');
+        }
+      } catch (e) {}
+    }
+
+    function closeQualityPopover() {
+      if (!isQualityPopoverOpen) {
+        const pop = document.getElementById('qualityPopover');
+        if (pop) pop.classList.add('hidden');
+        return;
+      }
+      isQualityPopoverOpen = false;
+      const pop = document.getElementById('qualityPopover');
+      if (pop) pop.classList.add('hidden');
+      updateQualityButtonUI();
+    }
+
+    function toggleQualityPopover(ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      if (isCurrentLocal()) return;
+      if (isQualityPopoverOpen) {
+        closeQualityPopover();
+        showHud(isPlayerCurrentlyPlaying());
+      } else {
+        openQualityPopover();
+      }
+    }
+
+    function applyYouTubeQualityPreference(withRetry) {
+      if (isCurrentLocal()) return;
+      const pref = normalizeYouTubeQualityPref(state.ytQualityPref);
+      if (isExternalDisplayConnected) {
+        sendTVCommand({ type: 'setQuality', quality: pref });
+        return;
+      }
+      const sendOnce = function () {
+        try {
+          const iframe = document.querySelector('#ytPlayerContainer iframe');
+          if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage({ __kbxCmd: 'setYtQuality', quality: pref }, '*');
+          }
+        } catch (e) {}
+        if (ytPlayer && ytPlayerReady && typeof ytPlayer.setPlaybackQuality === 'function') {
+          try {
+            ytPlayer.setPlaybackQuality(pref === 'auto' ? 'hd1080' : pref);
+          } catch (e) {}
+        }
+      };
+      sendOnce();
+      if (withRetry) {
+        setTimeout(sendOnce, 700);
+      }
+    }
+
+    function selectYouTubeQuality(q) {
+      const next = normalizeYouTubeQualityPref(q);
+      state.ytQualityPref = next;
+      saveState();
+      closeQualityPopover();
+      updateQualityButtonUI();
+      applyYouTubeQualityPreference(true);
+      if (next === 'auto') {
+        showToast('✨ Độ phân giải: Auto (ưu tiên cao nhất theo mạng)');
+      } else {
+        showToast('🎬 Đã chọn độ phân giải: ' + (qualityIdToShortLabel(next) || next));
+      }
+      showHud(isPlayerCurrentlyPlaying());
+    }
+
+    function bindYouTubeQualityMessageListener() {
+      if (window.__kbxQualityMsgBound) return;
+      window.__kbxQualityMsgBound = true;
+      window.addEventListener('message', function (ev) {
+        const d = ev && ev.data;
+        if (!d || typeof d !== 'object' || d.__kbxEvt !== 'ytQualityInfo') return;
+        ytQualityRuntime = {
+          videoId: typeof d.videoId === 'string' ? d.videoId : ytQualityRuntime.videoId,
+          available: Array.isArray(d.available) ? d.available : ytQualityRuntime.available,
+          current: typeof d.current === 'string' ? d.current : '',
+          actualHeight: typeof d.actualHeight === 'number' && isFinite(d.actualHeight) ? d.actualHeight : 0
+        };
+        updateQualityButtonUI();
+        if (isQualityPopoverOpen) {
+          renderQualityPopoverOptions();
+        }
+      });
     }
 
     function resetSeekUI() {
@@ -8280,6 +8824,7 @@
               }
             } catch (e) {}
             if (isCaptionsOn) applyCaptionsPreference();
+            applyYouTubeQualityPreference(true);
             startSeekPolling();
             if (!userPausedManually) scheduleAutoPlaySafeguard();
           },
@@ -8312,6 +8857,7 @@
                 }
               } catch (e) {}
               applyCaptionsPreference();
+              applyYouTubeQualityPreference(false);
               showHud(true);
             } else if (st === 3) {
               hidePlayerError();
@@ -8443,6 +8989,7 @@
       const modal = document.getElementById('playerModal');
       if (!modal || modal.classList.contains('hidden')) return;
       isPlayerMinimized = true;
+      closeQualityPopover();
       clearTimeout(hudHideTimer);
       stopPlayerViewportWatch();
       lastModalBoxKey = '';
@@ -8578,6 +9125,12 @@
       const ytCont = document.getElementById('ytPlayerContainer');
       const locCont = document.getElementById('localVideoContainer');
       const ccBtn = document.getElementById('ccBtn');
+      const qualityBtn = document.getElementById('qualityBtn');
+      closeQualityPopover();
+      ytQualityRuntime = { videoId: item.ytId || '', available: [], current: '', actualHeight: 0 };
+      if (qualityBtn) qualityBtn.classList.toggle('hidden', item.type === 'local');
+      updateQualityButtonUI();
+      updateVolumeControlsUI();
 
       // v27/v29: Khi cắm HDMI ra Tivi -> chiếu toàn màn hình trên Tivi, khung video iPad giữ màu đen trơn
       if (isExternalDisplayConnected) {
@@ -8658,6 +9211,7 @@
             if (ytPlayer.playVideo) ytPlayer.playVideo();
             scheduleAutoPlaySafeguard();
           }
+          applyYouTubeQualityPreference(true);
           startSeekPolling();
           return;
         } catch (e) {
@@ -8686,6 +9240,7 @@
       if (currentPlayingItem) {
         saveWatchProgress(true);
       }
+      closeQualityPopover();
       stopSeekPolling();
       clearTimeout(hudHideTimer);
       clearTimeout(autoPlayCheckTimer);
@@ -9505,11 +10060,11 @@
       }
     }
 
-    // v38: Lightweight playback snapshot synced to Swift RAM (NEVER touches AVAudioSession or MPNowPlayingInfoCenter in foreground!)
+    // v38/v39: Lightweight 500ms playback snapshot synced to Swift RAM (NEVER touches AVAudioSession or MPNowPlayingInfoCenter in foreground!)
     function pushNativeNowPlaying(playing, curSec, durSec, force) {
       if (!isNativeApp() || !currentPlayingItem) return;
       const now = Date.now();
-      if (!force && (now - lastNowPlayingSyncAt) < 1000) return;
+      if (!force && (now - lastNowPlayingSyncAt) < 500) return;
       lastNowPlayingSyncAt = now;
       let cur = (typeof curSec === 'number' && isFinite(curSec)) ? curSec : getLocalPlaybackSeconds();
       let dur = (typeof durSec === 'number' && isFinite(durSec)) ? durSec : 0;
@@ -11704,12 +12259,13 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '38',
+        version: '39',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
         timerLimitMin: state.timerLimitMin,
         autoPlayNext: state.autoPlayNext,
+        ytQualityPref: normalizeYouTubeQualityPref(state.ytQualityPref),
         bgAudioParent: state.bgAudioParent !== false,
         bgAudioKid: Boolean(state.bgAudioKid),
         channels: state.channels,
@@ -11735,7 +12291,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v38-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v39-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -11743,7 +12299,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v38-backup.json';
+        a.download = 'kenh-be-xem-v39-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -11786,7 +12342,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v38-full-backup.zip',
+          filename: 'kenh-be-xem-v39-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -11898,6 +12454,7 @@
 
       if (typeof parsed.pin === 'string' && /^\d{4}$/.test(parsed.pin)) state.pin = parsed.pin;
       if (typeof parsed.autoPlayNext === 'boolean') state.autoPlayNext = parsed.autoPlayNext;
+      if (typeof parsed.ytQualityPref === 'string') state.ytQualityPref = normalizeYouTubeQualityPref(parsed.ytQualityPref);
       if (typeof parsed.bgAudioParent === 'boolean') state.bgAudioParent = parsed.bgAudioParent;
       if (typeof parsed.bgAudioKid === 'boolean') state.bgAudioKid = parsed.bgAudioKid;
       if (parsed.watchProgress && typeof parsed.watchProgress === 'object') {
@@ -12046,17 +12603,20 @@
         document.documentElement.classList.add('is-native-app');
         if (isIpadNative()) document.documentElement.classList.add('is-ipad-native');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v38 • iPad/iPhone độc lập • Mini Player, Phát nền AVPlayer & Báo cáo';
+        if (subEl) subEl.textContent = 'Phiên bản v39 • iPad/iPhone độc lập • Độ phân giải, Âm lượng & Phát nền mượt';
       }
       loadFsPreference();
       injectWebAppManifest();
       bindGlobalZoomLock();
       bindPlayerTouchShield();
+      bindYouTubeQualityMessageListener();
       bindFullscreenListeners();
       bindLocalVideoEvents();
       renderKidView();
       updateTimerUI();
       updateAutoPlayNextUI();
+      updateQualityButtonUI();
+      updateVolumeControlsUI();
       updateBgAudioSettingsUI();
       updateFullscreenButtons();
       startCountdownLoop();
@@ -12069,6 +12629,7 @@
       }
       if (isNativeApp()) {
         postNativeMessage({ action: 'queryExternalDisplay' });
+        postNativeMessage({ action: 'queryVolume' });
       }
 
       // v26/v38: Mở từ màn hình chính / mở lại trang -> hiện màn "Chạm để bắt đầu" để vào toàn màn hình ngay lần chạm đầu tiên

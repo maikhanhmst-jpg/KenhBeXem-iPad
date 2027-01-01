@@ -1,3 +1,5 @@
+import AVFoundation
+import MediaPlayer
 import UIKit
 import UniformTypeIdentifiers
 import WebKit
@@ -26,13 +28,17 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var hasFinishedInitialLoad = false
     private var loadFallbackStage = 0
     private var loadWatchdogWorkItem: DispatchWorkItem?
-    // v38: Local (non-HDMI) native Kid timer watchdog & BackgroundAudioManager handoff coordination
+    // v38/v39: Local (non-HDMI) native Kid timer watchdog & BackgroundAudioManager handoff coordination
     private var isMediaSuspendedByLocalTimer = false
     private var returningFromNativeBgAudio = false
     private var localKidDeadlineEpochMs: Double = 0
     private var localKidWatchdogTimer: DispatchSourceTimer?
     private var localTimeUpBgTaskId: UIBackgroundTaskIdentifier = .invalid
     private var localTimeUpBgEndWorkItem: DispatchWorkItem?
+    // v39: Native system volume controller (MPVolumeView off-screen slider + read-only outputVolume KVO; disabled on HDMI)
+    private var hiddenVolumeView: MPVolumeView?
+    private var volumeObserver: NSKeyValueObservation?
+    private var bgPauseFallbackWorkItem: DispatchWorkItem?
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -43,16 +49,70 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 15.0/255.0, green: 36.0/255.0, blue: 56.0/255.0, alpha: 1.0)
         ExternalDisplayManager.shared.ipadController = self
+        setupSystemVolumeController()
         setupAndLoadWebView()
     }
 
     deinit {
         loadWatchdogWorkItem?.cancel()
+        bgPauseFallbackWorkItem?.cancel()
         cancelLocalKidWatchdogTimer()
         endBriefLocalTimeUpBgTask()
+        volumeObserver?.invalidate()
+        volumeObserver = nil
         BackgroundAudioManager.shared.stopImmediatelyForTimerExpired()
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "nativeBridge")
         UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    private func setupSystemVolumeController() {
+        // Off-screen MPVolumeView lets JS +/- buttons adjust hardware speaker/headphone volume natively on iOS 15 & iOS 16
+        // without touching AVAudioSession category or interrupting WKWebView playback.
+        let volView = MPVolumeView(frame: CGRect(x: -1000, y: -1000, width: 120, height: 40))
+        volView.alpha = 0.01
+        volView.isUserInteractionEnabled = false
+        view.addSubview(volView)
+        self.hiddenVolumeView = volView
+
+        // Read-only KVO on outputVolume keeps our HUD percentage synced with physical side volume buttons
+        volumeObserver = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.new]) { [weak self] session, _ in
+            self?.pushNativeVolumeToJS(volume: session.outputVolume)
+        }
+    }
+
+    private func currentVolumeSlider() -> UISlider? {
+        guard let v = hiddenVolumeView else { return nil }
+        for sub in v.subviews {
+            if let slider = sub as? UISlider { return slider }
+        }
+        return nil
+    }
+
+    private func pushNativeVolumeToJS(volume: Float) {
+        let clamped = max(0.0, min(1.0, volume))
+        let pct = Int(round(clamped * 100.0))
+        dispatchJS(functionName: "__onNativeVolumeChanged", payload: [
+            "volume": pct,
+            "hdmiLocked": ExternalDisplayManager.shared.isConnected
+        ])
+    }
+
+    private func adjustSystemVolume(delta: Float) {
+        let block: () -> Void = { [weak self] in
+            guard let self = self else { return }
+            if ExternalDisplayManager.shared.isConnected {
+                self.pushNativeVolumeToJS(volume: AVAudioSession.sharedInstance().outputVolume)
+                return
+            }
+            let current = AVAudioSession.sharedInstance().outputVolume
+            let next = max(0.0, min(1.0, current + delta))
+            if let slider = self.currentVolumeSlider() {
+                slider.setValue(next, animated: false)
+                slider.sendActions(for: .touchUpInside)
+            }
+            self.pushNativeVolumeToJS(volume: next)
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
 
     private func setupAndLoadWebView() {
@@ -64,7 +124,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
             window.__KENH_BE_XEM_IS_IPAD__ = \(isPadFlag);
-            window.__KENH_BE_XEM_APP_VERSION__ = '38';
+            window.__KENH_BE_XEM_APP_VERSION__ = '39';
             window.__KENH_BE_XEM_LAUNCH_ID__ = '\(Self.processLaunchId)';
             """,
             injectionTime: .atDocumentStart,
@@ -287,19 +347,43 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
 
+    func handleWillResignActive() {
+        let block: () -> Void = { [weak self] in
+            guard let self = self else { return }
+            if !self.isMediaSuspendedByLocalTimer && !ExternalDisplayManager.shared.isConnected {
+                BackgroundAudioManager.shared.prepareForImminentBackground()
+            }
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
+    }
+
     func handleDidEnterBackground() {
         let block: () -> Void = { [weak self] in
             guard let self = self, let wv = self.webView else { return }
             self.returningFromNativeBgAudio = false
+            self.bgPauseFallbackWorkItem?.cancel()
+            self.bgPauseFallbackWorkItem = nil
 
             if !self.isMediaSuspendedByLocalTimer,
                !ExternalDisplayManager.shared.isConnected,
                BackgroundAudioManager.shared.shouldHandoffOnBackground() {
-                // Pause WKWebView cleanly before handing off exclusive audio to native AVPlayer (prevents double audio)
-                if #available(iOS 15.0, *) {
-                    wv.pauseAllMediaPlayback(completionHandler: {})
+                var didPauseWebView = false
+                let pauseWebViewOnce: () -> Void = { [weak self] in
+                    guard !didPauseWebView else { return }
+                    didPauseWebView = true
+                    self?.bgPauseFallbackWorkItem?.cancel()
+                    self?.bgPauseFallbackWorkItem = nil
+                    if #available(iOS 15.0, *) {
+                        self?.webView?.pauseAllMediaPlayback(completionHandler: {})
+                    }
                 }
-                let started = BackgroundAudioManager.shared.beginBackgroundHandoff()
+                let started = BackgroundAudioManager.shared.beginBackgroundHandoff(onPlaybackStarted: pauseWebViewOnce)
+                if started {
+                    // Ceiling fallback (150ms): ensure WKWebView is always paused cleanly even on cold AVPlayer start
+                    let fallback = DispatchWorkItem { pauseWebViewOnce() }
+                    self.bgPauseFallbackWorkItem = fallback
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: fallback)
+                }
                 let js = "if (window.__onAppLifecycle) { window.__onAppLifecycle('background', { nativeBgAudio: \(started ? "true" : "false") }); }"
                 wv.evaluateJavaScript(js, completionHandler: nil)
                 return
@@ -314,6 +398,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func handleWillEnterForeground() {
         let block: () -> Void = { [weak self] in
             guard let self = self, let wv = self.webView else { return }
+            self.bgPauseFallbackWorkItem?.cancel()
+            self.bgPauseFallbackWorkItem = nil
             if let ret = BackgroundAudioManager.shared.stopForForegroundReturn() {
                 self.returningFromNativeBgAudio = true
                 // Wait 90ms for restored .mixWithOthers AVAudioSession to settle before WKWebView seeks & resumes
@@ -340,6 +426,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func handleDidBecomeActive() {
         let block: () -> Void = { [weak self] in
             guard let self = self, let wv = self.webView else { return }
+            self.bgPauseFallbackWorkItem?.cancel()
+            self.bgPauseFallbackWorkItem = nil
+            BackgroundAudioManager.shared.cancelImminentBackgroundPrep()
             if self.returningFromNativeBgAudio || BackgroundAudioManager.shared.isActive {
                 return
             }
@@ -357,6 +446,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             }
             let js = "if (window.__onExternalDisplayChanged) { window.__onExternalDisplayChanged(\(connected ? "true" : "false")); }"
             wv.evaluateJavaScript(js, completionHandler: nil)
+            self.pushNativeVolumeToJS(volume: AVAudioSession.sharedInstance().outputVolume)
         }
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
@@ -401,12 +491,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v38-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v39-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
         case "exportFullZipBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v38-full-backup.zip"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v39-full-backup.zip"
             let backupJson = (body["backupJson"] as? String) ?? "{}"
             let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
             exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)
@@ -442,6 +532,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             let ms = (body["deadlineMs"] as? NSNumber)?.doubleValue ?? 0
             let unlock = (body["unlock"] as? Bool) ?? false
             updateLocalKidTimerDeadline(ms: ms, unlock: unlock)
+
+        case "adjustVolume":
+            let delta = (body["delta"] as? NSNumber)?.floatValue ?? 0
+            adjustSystemVolume(delta: delta)
+
+        case "queryVolume":
+            pushNativeVolumeToJS(volume: AVAudioSession.sharedInstance().outputVolume)
 
         case "tvCommand":
             if let payload = body["payload"] as? [String: Any] {
@@ -653,6 +750,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         bootSpinner?.stopAnimating()
         bootSpinner?.removeFromSuperview()
         bootSpinner = nil
+        pushNativeVolumeToJS(volume: AVAudioSession.sharedInstance().outputVolume)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

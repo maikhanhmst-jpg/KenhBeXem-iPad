@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v38.ipa
+          rm -rf Payload KenhBeXem-v39.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v38.ipa Payload
-          ls -lh KenhBeXem-v38.ipa
+          zip -qry KenhBeXem-v39.ipa Payload
+          ls -lh KenhBeXem-v39.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v38-IPA
-          path: KenhBeXem-v38.ipa
+          name: KenhBeXem-v39-IPA
+          path: KenhBeXem-v39.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v38-latest"
+          TAG="v39-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v38.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v39.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v38.ipa \
-              --title "Kênh Bé Xem v38 (iPad / iPhone XS Max / iPhone 7 Plus)" \
-              --notes "Bản v38 (sửa triệt để 3 lỗi bản v37 trên iPhone 7 Plus iOS 15.8.8, iPhone XS Max & iPad Pro): (1) Khắc phục hoàn toàn lỗi bấm Play chỉ chạy vài mili giây rồi tự Pause ở Kênh Bố Mẹ (tách bạch AVAudioSession .mixWithOthers ở foreground, không xung đột với tiến trình media của WKWebView); (2) Sửa triệt để lỗi thu nhỏ Mini Player làm khóa vuốt/chạm màn hình chính (bổ sung kiểm tra trạng thái thu nhỏ cho toàn bộ bộ khóa chạm & cuộn trang); (3) Nâng cấp cơ chế phát tiếng nền khi khóa màn hình / vuốt đa nhiệm sang AVPlayer gốc (BackgroundAudioManager) cho cả video Offline lẫn YouTube ở cả 2 Kênh, kèm điều khiển Màn hình khóa Now Playing, tự chuyển/lặp bài khi tắt màn hình và đồng bộ mốc thời gian chuẩn khi mở lại app."
+            gh release create "$TAG" KenhBeXem-v39.ipa \
+              --title "Kênh Bé Xem v39 (iPad / iPhone XS Max / iPhone 7 Plus)" \
+              --notes "Bản v39 (tương thích iPhone 7 Plus iOS 15.8.8, iPhone XS Max & iPad Pro): (1) Giảm tối đa khựng tiếng khi khóa màn hình / vuốt đa nhiệm theo Hướng 1 (pre-warm AVPlayer tắt tiếng sẵn ở foreground + pre-seek sớm ngay lúc sceneWillResignActive + promote tức thì bằng playImmediately, giữ nguyên trải nghiệm foreground mượt không xung đột WKWebView); (2) Thêm nút chọn độ phân giải video YouTube + chế độ Auto mặc định luôn ưu tiên độ phân giải cao nhất có thể theo tốc độ mạng (lưu tùy chọn, sao lưu/khôi phục và đồng bộ cả khi xuất HDMI ra Tivi); (3) Thêm cụm nút tăng/giảm âm lượng (+/-) ngay trên thanh điều khiển Player dùng âm lượng hệ thống gốc, tự động khóa & báo hướng dẫn chỉnh bằng điều khiển Tivi khi cắm cáp HDMI (do giới hạn phần cứng iOS/iPadOS)."
           fi
