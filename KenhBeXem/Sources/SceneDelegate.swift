@@ -22,20 +22,20 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneWillResignActive(_ scene: UIScene) {
-        rootWebVC?.prepareForBackgroundTransition()
+        // Never reconfigure AVAudioSession here; let foreground WKWebView stay uninterrupted.
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
-        rootWebVC?.notifyAppLifecycle(event: "background")
+        rootWebVC?.handleDidEnterBackground()
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {
         LocalWebServer.shared.ensureRunning()
-        rootWebVC?.notifyAppLifecycle(event: "foreground")
+        rootWebVC?.handleWillEnterForeground()
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
         LocalWebServer.shared.ensureRunning()
-        rootWebVC?.notifyAppLifecycle(event: "active")
+        rootWebVC?.handleDidBecomeActive()
     }
 }

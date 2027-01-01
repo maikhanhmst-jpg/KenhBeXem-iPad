@@ -428,4 +428,239 @@ final class YouTubeDiscoverService {
         }
         task.resume()
     }
+
+    // MARK: - On-device YouTube Audio Stream Resolver (Fallback for Native Background AVPlayer)
+
+    struct ResolvedAudioStream {
+        let url: URL
+        let userAgent: String
+        let isHLS: Bool
+    }
+
+    private struct AudioClientProfile {
+        let endpoint: String
+        let userAgent: String
+        let headers: [String: String]
+        let client: [String: Any]
+        let thirdParty: [String: Any]?
+    }
+
+    func resolveAudioStreamURL(
+        videoId: String,
+        completion: @escaping (ResolvedAudioStream?) -> Void
+    ) {
+        let trimmed = videoId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isValidVideoId(trimmed) else {
+            completion(nil)
+            return
+        }
+
+        let profiles: [AudioClientProfile] = [
+            AudioClientProfile(
+                endpoint: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+                userAgent: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                headers: [
+                    "X-Youtube-Client-Name": "5",
+                    "X-Youtube-Client-Version": "20.10.4"
+                ],
+                client: [
+                    "clientName": "IOS",
+                    "clientVersion": "20.10.4",
+                    "deviceMake": "Apple",
+                    "deviceModel": "iPhone16,2",
+                    "osName": "iPhone",
+                    "osVersion": "18.3.2.22D82",
+                    "hl": "vi",
+                    "gl": "VN"
+                ],
+                thirdParty: nil
+            ),
+            AudioClientProfile(
+                endpoint: "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1",
+                headers: [
+                    "X-Youtube-Client-Name": "85",
+                    "X-Youtube-Client-Version": "2.0"
+                ],
+                client: [
+                    "clientName": "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+                    "clientVersion": "2.0",
+                    "hl": "vi",
+                    "gl": "VN"
+                ],
+                thirdParty: [
+                    "embedUrl": "https://www.youtube.com/"
+                ]
+            ),
+            AudioClientProfile(
+                endpoint: "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                userAgent: "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+                headers: [
+                    "X-Youtube-Client-Name": "28",
+                    "X-Youtube-Client-Version": "1.62.27"
+                ],
+                client: [
+                    "clientName": "ANDROID_VR",
+                    "clientVersion": "1.62.27",
+                    "deviceMake": "Oculus",
+                    "deviceModel": "Quest 3",
+                    "androidSdkVersion": 32,
+                    "osName": "Android",
+                    "osVersion": "12L",
+                    "hl": "vi",
+                    "gl": "VN"
+                ],
+                thirdParty: nil
+            )
+        ]
+
+        tryResolveAudioProfile(videoId: trimmed, profiles: profiles, index: 0, completion: completion)
+    }
+
+    private func tryResolveAudioProfile(
+        videoId: String,
+        profiles: [AudioClientProfile],
+        index: Int,
+        completion: @escaping (ResolvedAudioStream?) -> Void
+    ) {
+        guard index < profiles.count else {
+            completion(nil)
+            return
+        }
+        let prof = profiles[index]
+        guard let url = URL(string: prof.endpoint) else {
+            tryResolveAudioProfile(videoId: videoId, profiles: profiles, index: index + 1, completion: completion)
+            return
+        }
+
+        var context: [String: Any] = ["client": prof.client]
+        if let tp = prof.thirdParty {
+            context["thirdParty"] = tp
+        }
+        let body: [String: Any] = [
+            "context": context,
+            "videoId": videoId,
+            "contentCheckOk": true,
+            "racyCheckOk": true
+        ]
+        guard let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
+            tryResolveAudioProfile(videoId: videoId, profiles: profiles, index: index + 1, completion: completion)
+            return
+        }
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 8
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(prof.userAgent, forHTTPHeaderField: "User-Agent")
+        for (k, v) in prof.headers {
+            req.setValue(v, forHTTPHeaderField: k)
+        }
+        req.httpBody = bodyData
+
+        let task = session.dataTask(with: req) { [weak self] data, _, error in
+            guard let self = self else { return }
+            if error == nil,
+               let data = data,
+               let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+               let resolved = self.extractBestAudioStream(from: root, expectedVideoId: videoId, userAgent: prof.userAgent) {
+                completion(resolved)
+                return
+            }
+            self.tryResolveAudioProfile(videoId: videoId, profiles: profiles, index: index + 1, completion: completion)
+        }
+        task.resume()
+    }
+
+    private func extractBestAudioStream(
+        from root: [String: Any],
+        expectedVideoId: String,
+        userAgent: String
+    ) -> ResolvedAudioStream? {
+        let playability = root["playabilityStatus"] as? [String: Any]
+        let status = (playability?["status"] as? String) ?? ""
+        guard status == "OK" else { return nil }
+
+        if let details = root["videoDetails"] as? [String: Any],
+           let returnedId = details["videoId"] as? String,
+           !returnedId.isEmpty,
+           returnedId != expectedVideoId {
+            return nil
+        }
+
+        guard let streaming = root["streamingData"] as? [String: Any] else { return nil }
+
+        // 1) Prefer HLS manifest (100% native iOS AVPlayer background audio)
+        if let hlsStr = streaming["hlsManifestUrl"] as? String,
+           hlsStr.hasPrefix("https://"),
+           let hlsUrl = URL(string: hlsStr) {
+            return ResolvedAudioStream(url: hlsUrl, userAgent: userAgent, isHLS: true)
+        }
+
+        // 2) Prefer audio/mp4 (AAC / m4a) adaptive format without UMP/SABR framing
+        if let adaptive = streaming["adaptiveFormats"] as? [[String: Any]] {
+            var bestUrl: String?
+            var bestScore = -1
+            for fmt in adaptive {
+                guard let rawUrl = fmt["url"] as? String,
+                      rawUrl.hasPrefix("https://"),
+                      !rawUrl.contains("ump=1"),
+                      !rawUrl.contains("sabr=1") else { continue }
+                let mime = ((fmt["mimeType"] as? String) ?? "").lowercased()
+                guard mime.hasPrefix("audio/mp4") else { continue }
+                var score = 100
+                if let track = fmt["audioTrack"] as? [String: Any] {
+                    if (track["audioIsDefault"] as? Bool) == true {
+                        score += 50
+                    } else if let name = (track["displayName"] as? String)?.lowercased(), name.contains("original") {
+                        score += 40
+                    } else {
+                        score -= 30
+                    }
+                } else {
+                    score += 50
+                }
+                let itag = (fmt["itag"] as? NSNumber)?.intValue ?? 0
+                if itag == 140 { score += 30 } // 128kbps AAC-LC (gold standard for AVPlayer)
+                let br = (fmt["bitrate"] as? NSNumber)?.intValue ?? 0
+                score += min(25, br / 8000)
+                if score > bestScore {
+                    bestScore = score
+                    bestUrl = rawUrl
+                }
+            }
+            if let chosen = bestUrl, let finalUrl = decorateStreamURLWithCPN(chosen) {
+                return ResolvedAudioStream(url: finalUrl, userAgent: userAgent, isHLS: false)
+            }
+        }
+
+        // 3) Fallback to progressive video/mp4 (e.g., itag 18) without UMP
+        if let formats = streaming["formats"] as? [[String: Any]] {
+            for fmt in formats {
+                guard let rawUrl = fmt["url"] as? String,
+                      rawUrl.hasPrefix("https://"),
+                      !rawUrl.contains("ump=1"),
+                      !rawUrl.contains("sabr=1") else { continue }
+                let mime = ((fmt["mimeType"] as? String) ?? "").lowercased()
+                if mime.hasPrefix("video/mp4"), let finalUrl = decorateStreamURLWithCPN(rawUrl) {
+                    return ResolvedAudioStream(url: finalUrl, userAgent: userAgent, isHLS: false)
+                }
+            }
+        }
+
+        return nil
+    }
+
+    private func decorateStreamURLWithCPN(_ rawUrl: String) -> URL? {
+        if rawUrl.contains("cpn=") {
+            return URL(string: rawUrl)
+        }
+        let chars = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+        var cpn = ""
+        for _ in 0..<16 {
+            cpn.append(chars[Int.random(in: 0..<chars.count)])
+        }
+        let sep = rawUrl.contains("?") ? "&" : "?"
+        return URL(string: rawUrl + sep + "cpn=" + cpn)
+    }
 }

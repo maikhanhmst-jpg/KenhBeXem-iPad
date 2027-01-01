@@ -8,45 +8,33 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        Self.ensureAudioSessionActive()
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleAudioRouteChange),
-            name: AVAudioSession.routeChangeNotification,
-            object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleAudioInterruption),
-            name: AVAudioSession.interruptionNotification,
-            object: nil
-        )
+        // Configure .mixWithOthers once at launch so UIProcess NEVER interrupts WKWebView's separate media process.
+        Self.configureForegroundAudioSession(deactivateFirst: false)
         return true
     }
 
-    @objc private func handleAudioRouteChange(_ notification: Notification) {
-        Self.ensureAudioSessionActive()
-    }
-
-    @objc private func handleAudioInterruption(_ notification: Notification) {
-        guard let info = notification.userInfo,
-              let typeVal = info[AVAudioSessionInterruptionTypeKey] as? UInt,
-              let type = AVAudioSession.InterruptionType(rawValue: typeVal) else {
-            return
-        }
-        if type == .ended {
-            Self.ensureAudioSessionActive()
-        }
-    }
-
-    static func ensureAudioSessionActive() {
+    static func configureForegroundAudioSession(deactivateFirst: Bool = false) {
+        let session = AVAudioSession.sharedInstance()
         do {
-            let session = AVAudioSession.sharedInstance()
-            // Omit .mixWithOthers so iOS grants exclusive background audio priority + Lock Screen / Control Center Now Playing controls
-            try session.setCategory(.playback, mode: .moviePlayback, options: [])
+            if deactivateFirst {
+                try? session.setActive(false, options: [])
+            }
+            try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
             try session.setActive(true)
         } catch {
             // Audio still works via WebKit default session if configuration fails
+        }
+    }
+
+    /// Called ONLY by BackgroundAudioManager when handing off playback to native AVPlayer in background
+    /// (after WKWebView media has already been paused), granting full Lock Screen Now Playing & background execution.
+    static func activateExclusiveBackgroundAudioSession() {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .default, options: [])
+            try session.setActive(true)
+        } catch {
+            // Fallback to existing playback session
         }
     }
 

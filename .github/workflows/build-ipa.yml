@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v37.ipa
+          rm -rf Payload KenhBeXem-v38.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v37.ipa Payload
-          ls -lh KenhBeXem-v37.ipa
+          zip -qry KenhBeXem-v38.ipa Payload
+          ls -lh KenhBeXem-v38.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v37-IPA
-          path: KenhBeXem-v37.ipa
+          name: KenhBeXem-v38-IPA
+          path: KenhBeXem-v38.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v37-latest"
+          TAG="v38-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v37.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v38.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v37.ipa \
-              --title "Kênh Bé Xem v37 (iPad / iPhone XS Max / iPhone 7 Plus)" \
-              --notes "Bản v37 (tương thích trọn bộ iPad Pro, iPhone XS Max & iPhone 7 Plus iOS 15.8.8): (1) Sửa triệt để lỗi hiện thông báo 'Chạm để bật tiếng' trong lúc video đang phát; (2) Hỗ trợ phát tiếng nền khi khóa màn hình hoặc ẩn app sang ứng dụng khác (công tắc riêng Kiểu A trong Cài đặt: mặc định bật cho Kênh Bố Mẹ, tắt cho Kênh Của Bé, có điều khiển Màn hình khóa Now Playing & bộ đếm native cắt tiếng đúng giờ khi bật cho Kênh Của Bé); (3) Thêm Mini Player trong app cho cả 2 Kênh (nút ⌄ Thu nhỏ riêng cạnh ✕ Đóng, không reload video, giao diện tối ưu cho iPhone & thẻ nổi góc phải cho iPad); (4) Sửa triệt để lỗi Infinite Scroll màn hình chính bị văng ngược lên đầu trang và lỗi chớp nhá nút Làm mới trong cột cuộn Player."
+            gh release create "$TAG" KenhBeXem-v38.ipa \
+              --title "Kênh Bé Xem v38 (iPad / iPhone XS Max / iPhone 7 Plus)" \
+              --notes "Bản v38 (sửa triệt để 3 lỗi bản v37 trên iPhone 7 Plus iOS 15.8.8, iPhone XS Max & iPad Pro): (1) Khắc phục hoàn toàn lỗi bấm Play chỉ chạy vài mili giây rồi tự Pause ở Kênh Bố Mẹ (tách bạch AVAudioSession .mixWithOthers ở foreground, không xung đột với tiến trình media của WKWebView); (2) Sửa triệt để lỗi thu nhỏ Mini Player làm khóa vuốt/chạm màn hình chính (bổ sung kiểm tra trạng thái thu nhỏ cho toàn bộ bộ khóa chạm & cuộn trang); (3) Nâng cấp cơ chế phát tiếng nền khi khóa màn hình / vuốt đa nhiệm sang AVPlayer gốc (BackgroundAudioManager) cho cả video Offline lẫn YouTube ở cả 2 Kênh, kèm điều khiển Màn hình khóa Now Playing, tự chuyển/lặp bài khi tắt màn hình và đồng bộ mốc thời gian chuẩn khi mở lại app."
           fi
