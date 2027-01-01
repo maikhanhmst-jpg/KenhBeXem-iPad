@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v39.ipa
+          rm -rf Payload KenhBeXem-v40.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v39.ipa Payload
-          ls -lh KenhBeXem-v39.ipa
+          zip -qry KenhBeXem-v40.ipa Payload
+          ls -lh KenhBeXem-v40.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v39-IPA
-          path: KenhBeXem-v39.ipa
+          name: KenhBeXem-v40-IPA
+          path: KenhBeXem-v40.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v39-latest"
+          TAG="v40-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v39.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v40.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v39.ipa \
-              --title "Kênh Bé Xem v39 (iPad / iPhone XS Max / iPhone 7 Plus)" \
-              --notes "Bản v39 (tương thích iPhone 7 Plus iOS 15.8.8, iPhone XS Max & iPad Pro): (1) Giảm tối đa khựng tiếng khi khóa màn hình / vuốt đa nhiệm theo Hướng 1 (pre-warm AVPlayer tắt tiếng sẵn ở foreground + pre-seek sớm ngay lúc sceneWillResignActive + promote tức thì bằng playImmediately, giữ nguyên trải nghiệm foreground mượt không xung đột WKWebView); (2) Thêm nút chọn độ phân giải video YouTube + chế độ Auto mặc định luôn ưu tiên độ phân giải cao nhất có thể theo tốc độ mạng (lưu tùy chọn, sao lưu/khôi phục và đồng bộ cả khi xuất HDMI ra Tivi); (3) Thêm cụm nút tăng/giảm âm lượng (+/-) ngay trên thanh điều khiển Player dùng âm lượng hệ thống gốc, tự động khóa & báo hướng dẫn chỉnh bằng điều khiển Tivi khi cắm cáp HDMI (do giới hạn phần cứng iOS/iPadOS)."
+            gh release create "$TAG" KenhBeXem-v40.ipa \
+              --title "Kênh Bé Xem v40 (iPad / iPhone XS Max / iPhone 7 Plus)" \
+              --notes "Bản v40 (tương thích iPad Pro iPadOS 16, iPhone XS Max & iPhone 7 Plus iOS 15.8.8): (1) Sửa triệt để lỗi tắt tiếng khi khóa màn hình / vuốt đa nhiệm trên iPad theo Hướng 1 (giữ nguyên chế độ Desktop MSE để chọn độ phân giải 1080p/2K/4K mượt + bổ sung MobileHLSStreamExtractor tắt tiếng siêu nhẹ lấy luồng HLS .m3u8 chuẩn cho AVPlayer ở foreground + loại bỏ URL lỗi, thêm header Origin/Referer và 5 profile InnerTube dự phòng + tăng ngưỡng chờ chuyển giao thích ứng); (2) Thu gọn thanh điều khiển Player trên iPad xoay ngang khi mở cột danh sách video bên cạnh (nút độ phân giải xếp 2 dòng gọn AUTO/1080p, nút tự chuyển ⏭ Bật, hiển thị trọn vẹn trên 1 hàng duy nhất không bị rớt xuống dòng 2)."
           fi

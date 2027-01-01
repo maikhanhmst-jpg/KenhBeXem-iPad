@@ -49,6 +49,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 15.0/255.0, green: 36.0/255.0, blue: 56.0/255.0, alpha: 1.0)
         ExternalDisplayManager.shared.ipadController = self
+        MobileHLSStreamExtractor.shared.attachHostView(view)
         setupSystemVolumeController()
         setupAndLoadWebView()
     }
@@ -60,6 +61,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         endBriefLocalTimeUpBgTask()
         volumeObserver?.invalidate()
         volumeObserver = nil
+        MobileHLSStreamExtractor.shared.cancel()
         BackgroundAudioManager.shared.stopImmediatelyForTimerExpired()
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "nativeBridge")
         UIApplication.shared.isIdleTimerDisabled = false
@@ -124,7 +126,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
             window.__KENH_BE_XEM_IS_IPAD__ = \(isPadFlag);
-            window.__KENH_BE_XEM_APP_VERSION__ = '39';
+            window.__KENH_BE_XEM_APP_VERSION__ = '40';
             window.__KENH_BE_XEM_LAUNCH_ID__ = '\(Self.processLaunchId)';
             """,
             injectionTime: .atDocumentStart,
@@ -367,6 +369,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             if !self.isMediaSuspendedByLocalTimer,
                !ExternalDisplayManager.shared.isConnected,
                BackgroundAudioManager.shared.shouldHandoffOnBackground() {
+                let pauseCeiling: TimeInterval = BackgroundAudioManager.shared.isWarmPlayerReady ? 0.15 : 0.45
                 var didPauseWebView = false
                 let pauseWebViewOnce: () -> Void = { [weak self] in
                     guard !didPauseWebView else { return }
@@ -379,10 +382,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
                 }
                 let started = BackgroundAudioManager.shared.beginBackgroundHandoff(onPlaybackStarted: pauseWebViewOnce)
                 if started {
-                    // Ceiling fallback (150ms): ensure WKWebView is always paused cleanly even on cold AVPlayer start
+                    // Adaptive ceiling fallback (150ms warm / 450ms cold): keeps iPadOS audio alive until AVPlayer starts
                     let fallback = DispatchWorkItem { pauseWebViewOnce() }
                     self.bgPauseFallbackWorkItem = fallback
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: fallback)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + pauseCeiling, execute: fallback)
                 }
                 let js = "if (window.__onAppLifecycle) { window.__onAppLifecycle('background', { nativeBgAudio: \(started ? "true" : "false") }); }"
                 wv.evaluateJavaScript(js, completionHandler: nil)
@@ -491,12 +494,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v39-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v40-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
         case "exportFullZipBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v39-full-backup.zip"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v40-full-backup.zip"
             let backupJson = (body["backupJson"] as? String) ?? "{}"
             let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
             exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)

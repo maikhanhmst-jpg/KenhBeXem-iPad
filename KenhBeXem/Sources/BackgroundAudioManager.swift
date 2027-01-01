@@ -64,13 +64,20 @@ final class BackgroundAudioManager {
 
     private(set) var isActive = false
 
+    var isWarmPlayerReady: Bool {
+        warmPlayer != nil && (warmIsReady || warmItem?.status == .readyToPlay)
+    }
+
     private var currentSnapshot: PlaybackSnapshot?
     private var queue: [QueueTrack] = []
     private var capturedStreamsByVideoId: [String: [StreamCandidate]] = [:]
+    private var failedURLs: Set<String> = []
     private var preResolveWorkItem: DispatchWorkItem?
     private var preResolveInFlightIds: Set<String> = []
+    private var mobileExtractWorkItem: DispatchWorkItem?
+    private var mobileExtractAttemptedIds: Set<String> = []
 
-    // v39 Hướng 1: Pre-warmed muted, paused AVPlayer (completely silent & idle in foreground)
+    // v39/v40 Hướng 1: Pre-warmed muted, paused AVPlayer (completely silent & idle in foreground)
     private var warmPlayer: AVPlayer?
     private var warmItem: AVPlayerItem?
     private var warmStatusObs: NSKeyValueObservation?
@@ -187,6 +194,7 @@ final class BackgroundAudioManager {
                 self.prewarmCurrentTrackIfNeeded()
                 if type != "local" && ytId.count == 11 {
                     self.scheduleLazyPreResolveIfNeeded(videoId: ytId)
+                    self.scheduleMobileHLSExtractFallbackIfNeeded(videoId: ytId)
                 }
             }
         }
@@ -216,6 +224,10 @@ final class BackgroundAudioManager {
                 self.teardownWarmPlayer()
             } else if !self.isActive && s.isPlaying {
                 self.prewarmCurrentTrackIfNeeded()
+                if s.type != "local" && s.ytId.count == 11 {
+                    self.scheduleLazyPreResolveIfNeeded(videoId: s.ytId)
+                    self.scheduleMobileHLSExtractFallbackIfNeeded(videoId: s.ytId)
+                }
             }
         }
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
@@ -227,6 +239,7 @@ final class BackgroundAudioManager {
             guard urlString.hasPrefix("https://"),
                   !urlString.contains("ump=1"),
                   !urlString.contains("sabr=1"),
+                  !self.failedURLs.contains(urlString),
                   let url = URL(string: urlString) else {
                 return
             }
@@ -296,16 +309,36 @@ final class BackgroundAudioManager {
         }
     }
 
+    private func markURLFailed(_ urlString: String) {
+        guard !urlString.isEmpty else { return }
+        if failedURLs.count > 128 {
+            failedURLs.removeAll()
+        }
+        failedURLs.insert(urlString)
+        for (vid, list) in capturedStreamsByVideoId {
+            let filtered = list.filter { $0.url.absoluteString != urlString }
+            if filtered.count != list.count {
+                capturedStreamsByVideoId[vid] = filtered
+            }
+        }
+    }
+
     private func freshCandidates(for videoId: String) -> [StreamCandidate] {
         guard !videoId.isEmpty else { return [] }
         let now = Date()
         return (capturedStreamsByVideoId[videoId] ?? []).filter {
-            now.timeIntervalSince($0.capturedAt) < 4 * 3600
+            now.timeIntervalSince($0.capturedAt) < 4 * 3600 && !failedURLs.contains($0.url.absoluteString)
         }
     }
 
-    private func scheduleLazyPreResolveIfNeeded(videoId: String) {
-        if !freshCandidates(for: videoId).isEmpty { return }
+    private func hasHLSCandidate(for videoId: String) -> Bool {
+        freshCandidates(for: videoId).contains {
+            $0.kind == "hls" || $0.url.absoluteString.contains(".m3u8")
+        }
+    }
+
+    private func scheduleLazyPreResolveIfNeeded(videoId: String, delay: TimeInterval = 0.8) {
+        if hasHLSCandidate(for: videoId) || isWarmPlayerReady { return }
         if preResolveInFlightIds.contains(videoId) { return }
         preResolveWorkItem?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -315,7 +348,8 @@ final class BackgroundAudioManager {
                   cur.bgAudioAllowed,
                   cur.isPlaying,
                   cur.ytId == videoId,
-                  self.freshCandidates(for: videoId).isEmpty,
+                  !self.hasHLSCandidate(for: videoId),
+                  !self.isWarmPlayerReady,
                   !self.preResolveInFlightIds.contains(videoId) else {
                 return
             }
@@ -324,22 +358,68 @@ final class BackgroundAudioManager {
                 DispatchQueue.main.async {
                     guard let self = self else { return }
                     self.preResolveInFlightIds.remove(videoId)
-                    if let r = resolved {
+                    if let r = resolved, !self.failedURLs.contains(r.url.absoluteString) {
                         self.recordCapturedStream(
                             videoId: videoId,
                             urlString: r.url.absoluteString,
                             kind: r.isHLS ? "hls" : "innertube",
                             userAgent: r.userAgent
                         )
+                    } else if let curSnap = self.currentSnapshot, curSnap.ytId == videoId, curSnap.bgAudioAllowed, curSnap.isPlaying {
+                        self.scheduleMobileHLSExtractFallbackIfNeeded(videoId: videoId, delay: 0.15)
                     }
                 }
             }
         }
         preResolveWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    // MARK: - v39 Hướng 1: Pre-warm & Early ResignActive Pre-seek
+    /// v40 (Hướng 1 — iPad Desktop MSE Fallback):
+    /// On iPad, the visible WKWebView plays Desktop MSE (`blob:`), so if neither passive capture nor
+    /// InnerTube API yields a ready AVPlayer stream within ~1.6s, silently extract a signed Mobile HLS `.m3u8`
+    /// URL via MobileHLSStreamExtractor and pre-warm it while the user watches in foreground.
+    private func scheduleMobileHLSExtractFallbackIfNeeded(videoId: String, delay: TimeInterval? = nil) {
+        if hasHLSCandidate(for: videoId) || isWarmPlayerReady { return }
+        if mobileExtractAttemptedIds.contains(videoId) { return }
+        mobileExtractWorkItem?.cancel()
+        let effectiveDelay = delay ?? (UIDevice.current.userInterfaceIdiom == .pad ? 1.5 : 3.0)
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self,
+                  !self.isActive,
+                  !ExternalDisplayManager.shared.isConnected,
+                  let cur = self.currentSnapshot,
+                  cur.bgAudioAllowed,
+                  cur.isPlaying,
+                  cur.type != "local",
+                  cur.ytId == videoId,
+                  !self.hasHLSCandidate(for: videoId),
+                  !self.isWarmPlayerReady,
+                  !self.mobileExtractAttemptedIds.contains(videoId) else {
+                return
+            }
+            if self.mobileExtractAttemptedIds.count > 48 {
+                self.mobileExtractAttemptedIds.removeAll()
+            }
+            self.mobileExtractAttemptedIds.insert(videoId)
+            MobileHLSStreamExtractor.shared.extractHLS(videoId: videoId) { [weak self] hlsURL, ua in
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    self.recordCapturedStream(
+                        videoId: videoId,
+                        urlString: hlsURL.absoluteString,
+                        kind: "hls",
+                        userAgent: ua,
+                        fromVideoElement: false
+                    )
+                }
+            }
+        }
+        mobileExtractWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + effectiveDelay, execute: work)
+    }
+
+    // MARK: - v39/v40 Hướng 1: Pre-warm & Early ResignActive Pre-seek
 
     private func prewarmCurrentTrackIfNeeded() {
         guard !isActive,
@@ -362,7 +442,7 @@ final class BackgroundAudioManager {
             return
         }
 
-        teardownWarmPlayer()
+        teardownWarmPlayer(cancelExtractor: false)
 
         let asset: AVURLAsset
         if let hdrs = best.headers, !hdrs.isEmpty {
@@ -406,6 +486,9 @@ final class BackgroundAudioManager {
                 }
                 if observedItem.status == .readyToPlay {
                     self.warmIsReady = true
+                    self.mobileExtractWorkItem?.cancel()
+                    self.mobileExtractWorkItem = nil
+                    MobileHLSStreamExtractor.shared.cancel()
                     if best.isLocal || !best.isHLS {
                         for track in observedItem.tracks where track.assetTrack?.mediaType == .video {
                             track.isEnabled = false
@@ -416,13 +499,31 @@ final class BackgroundAudioManager {
                         self.warmReadyDuration = d
                     }
                 } else if observedItem.status == .failed {
-                    self.teardownWarmPlayer()
+                    // v40 FIX: Evict failed URL so we never loop on a broken Desktop MSE URL;
+                    // immediately advance to next candidate or trigger InnerTube + Mobile HLS extractor!
+                    self.markURLFailed(capturedURL.absoluteString)
+                    self.teardownWarmPlayer(cancelExtractor: false)
+                    self.prewarmCurrentTrackIfNeeded()
+                    if let cur = self.currentSnapshot,
+                       cur.bgAudioAllowed,
+                       cur.isPlaying,
+                       cur.type != "local",
+                       cur.ytId.count == 11,
+                       !self.isWarmPlayerReady {
+                        self.scheduleLazyPreResolveIfNeeded(videoId: cur.ytId, delay: 0.1)
+                        self.scheduleMobileHLSExtractFallbackIfNeeded(videoId: cur.ytId, delay: 0.35)
+                    }
                 }
             }
         }
     }
 
-    private func teardownWarmPlayer() {
+    private func teardownWarmPlayer(cancelExtractor: Bool = true) {
+        if cancelExtractor {
+            mobileExtractWorkItem?.cancel()
+            mobileExtractWorkItem = nil
+            MobileHLSStreamExtractor.shared.cancel()
+        }
         warmStatusObs?.invalidate()
         warmStatusObs = nil
         warmPlayer?.pause()
@@ -509,6 +610,9 @@ final class BackgroundAudioManager {
 
         preResolveWorkItem?.cancel()
         preResolveWorkItem = nil
+        mobileExtractWorkItem?.cancel()
+        mobileExtractWorkItem = nil
+        MobileHLSStreamExtractor.shared.cancel()
 
         let age = max(0, min(4.0, Date().timeIntervalSince(snap.updatedAt)))
         let estimated = snap.currentTime + age
@@ -720,10 +824,18 @@ final class BackgroundAudioManager {
         var out: [PlaybackSource] = []
         for c in cands {
             let isHLS = c.kind == "hls" || c.url.absoluteString.contains(".m3u8")
+            var hdrs: [String: String] = [:]
             if !c.userAgent.isEmpty {
+                hdrs["User-Agent"] = c.userAgent
+            }
+            if !isHLS {
+                hdrs["Origin"] = "https://www.youtube.com"
+                hdrs["Referer"] = "https://www.youtube.com/"
+            }
+            if !hdrs.isEmpty {
                 out.append(PlaybackSource(
                     url: c.url,
-                    headers: ["User-Agent": c.userAgent],
+                    headers: hdrs,
                     isHLS: isHLS,
                     isLocal: false
                 ))
@@ -788,6 +900,9 @@ final class BackgroundAudioManager {
                     )
 
                 case .failed:
+                    if !src.isLocal {
+                        self.markURLFailed(src.url.absoluteString)
+                    }
                     self.candidateIndex += 1
                     self.startCandidateAtCurrentIndex()
 

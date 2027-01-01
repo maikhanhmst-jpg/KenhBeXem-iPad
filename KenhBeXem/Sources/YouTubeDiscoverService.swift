@@ -458,18 +458,57 @@ final class YouTubeDiscoverService {
         let profiles: [AudioClientProfile] = [
             AudioClientProfile(
                 endpoint: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
-                userAgent: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                userAgent: "com.google.ios.youtube/20.14.2 (iPhone16,2; U; CPU iOS 18_4 like Mac OS X;)",
                 headers: [
                     "X-Youtube-Client-Name": "5",
-                    "X-Youtube-Client-Version": "20.10.4"
+                    "X-Youtube-Client-Version": "20.14.2"
                 ],
                 client: [
                     "clientName": "IOS",
-                    "clientVersion": "20.10.4",
+                    "clientVersion": "20.14.2",
                     "deviceMake": "Apple",
                     "deviceModel": "iPhone16,2",
                     "osName": "iPhone",
-                    "osVersion": "18.3.2.22D82",
+                    "osVersion": "18.4.0.22E240",
+                    "hl": "vi",
+                    "gl": "VN"
+                ],
+                thirdParty: nil
+            ),
+            AudioClientProfile(
+                endpoint: "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                userAgent: "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+                headers: [
+                    "X-Youtube-Client-Name": "28",
+                    "X-Youtube-Client-Version": "1.62.27"
+                ],
+                client: [
+                    "clientName": "ANDROID_VR",
+                    "clientVersion": "1.62.27",
+                    "deviceMake": "Oculus",
+                    "deviceModel": "Quest 3",
+                    "androidSdkVersion": 32,
+                    "osName": "Android",
+                    "osVersion": "12L",
+                    "hl": "vi",
+                    "gl": "VN"
+                ],
+                thirdParty: nil
+            ),
+            AudioClientProfile(
+                endpoint: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+                userAgent: "com.google.ios.youtubemusic/8.10.51 (iPhone16,2; U; CPU iOS 18_4 like Mac OS X;)",
+                headers: [
+                    "X-Youtube-Client-Name": "26",
+                    "X-Youtube-Client-Version": "8.10.51"
+                ],
+                client: [
+                    "clientName": "IOS_MUSIC",
+                    "clientVersion": "8.10.51",
+                    "deviceMake": "Apple",
+                    "deviceModel": "iPhone16,2",
+                    "osName": "iPhone",
+                    "osVersion": "18.4.0.22E240",
                     "hl": "vi",
                     "gl": "VN"
                 ],
@@ -493,20 +532,17 @@ final class YouTubeDiscoverService {
                 ]
             ),
             AudioClientProfile(
-                endpoint: "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
-                userAgent: "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+                endpoint: "https://m.youtube.com/youtubei/v1/player?prettyPrint=false",
+                userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1",
                 headers: [
-                    "X-Youtube-Client-Name": "28",
-                    "X-Youtube-Client-Version": "1.62.27"
+                    "X-Youtube-Client-Name": "2",
+                    "X-Youtube-Client-Version": "2.20250401.01.00",
+                    "Origin": "https://m.youtube.com",
+                    "Referer": "https://m.youtube.com/"
                 ],
                 client: [
-                    "clientName": "ANDROID_VR",
-                    "clientVersion": "1.62.27",
-                    "deviceMake": "Oculus",
-                    "deviceModel": "Quest 3",
-                    "androidSdkVersion": 32,
-                    "osName": "Android",
-                    "osVersion": "12L",
+                    "clientName": "MWEB",
+                    "clientVersion": "2.20250401.01.00",
                     "hl": "vi",
                     "gl": "VN"
                 ],

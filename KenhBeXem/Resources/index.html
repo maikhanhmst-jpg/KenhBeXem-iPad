@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v39)</title>
+  <title>Kênh Bé Xem (v40)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1360,11 +1360,34 @@
       font-size: 11.5px;
     }
 
-    /* v39: Nút & menu chọn độ phân giải YouTube */
+    /* v39/v40: Nút & menu chọn độ phân giải YouTube (nhãn xếp 2 dòng gọn trên iPad/iPhone) */
     .hud-quality-btn {
-      min-width: 68px;
-      padding: 0 11px;
+      min-width: 52px;
+      padding: 0 8px;
       white-space: nowrap;
+    }
+
+    .hud-q-stack {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      gap: 2px;
+    }
+
+    .hud-q-tag {
+      font-size: 8.5px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: #7DD3FC;
+      line-height: 1;
+    }
+
+    .hud-q-val {
+      font-size: 11.5px;
+      font-weight: 900;
+      line-height: 1.05;
     }
 
     #qualityPopover {
@@ -1490,6 +1513,67 @@
       font-weight: 900;
       color: #7DD3FC;
       flex-shrink: 0;
+    }
+
+    /* v40: Thanh điều khiển 1 dòng gọn gàng trên iPad ngang ngay cả khi mở cột danh sách video bên cạnh */
+    @media (min-width: 960px) {
+      .controls-row {
+        flex-wrap: nowrap;
+        gap: 5px;
+      }
+      .hud-btn {
+        min-width: 40px;
+        height: 42px;
+        padding: 0 7px;
+        font-size: 12px;
+        border-radius: 13px;
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .hud-btn.primary {
+        min-width: 48px;
+        height: 46px;
+        border-radius: 15px;
+      }
+      .hud-quality-btn {
+        min-width: 48px;
+        padding: 0 7px;
+      }
+      .hud-vol-group {
+        height: 42px;
+        border-radius: 13px;
+      }
+      .hud-vol-btn {
+        min-width: 32px;
+        padding: 0 6px;
+        font-size: 12px;
+      }
+      .hud-vol-pct {
+        min-width: 36px;
+        font-size: 11.5px;
+      }
+    }
+
+    @media (min-width: 960px) and (max-width: 1120px) {
+      .controls-row {
+        gap: 4px;
+      }
+      .hud-btn {
+        min-width: 36px;
+        padding: 0 6px;
+        font-size: 11.5px;
+      }
+      .hud-btn.primary {
+        min-width: 44px;
+      }
+      .hud-vol-btn {
+        min-width: 28px;
+        padding: 0 5px;
+      }
+      .hud-vol-pct {
+        min-width: 32px;
+        font-size: 11px;
+      }
     }
 
     @media (max-width: 640px) {
@@ -3253,7 +3337,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v39</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v40</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -3406,12 +3490,12 @@
             <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
           </button>
           <button id="loopBtn" type="button" class="hud-btn" onclick="toggleLoop()" aria-label="Lặp lại">🔁</button>
-          <button id="autoPlayNextBtn" type="button" class="hud-btn active" onclick="toggleAutoPlayNext()" aria-label="Tự chuyển video tiếp theo">
-            <span id="autoPlayNextLabel">Auto: Bật</span>
+          <button id="autoPlayNextBtn" type="button" class="hud-btn active" onclick="toggleAutoPlayNext()" aria-label="Tự chuyển video tiếp theo" title="Tự chuyển video tiếp theo">
+            <span id="autoPlayNextLabel">⏭ Bật</span>
           </button>
           <button id="ccBtn" type="button" class="hud-btn" onclick="toggleSubtitles()" aria-label="Phụ đề">CC</button>
           <button id="qualityBtn" type="button" class="hud-btn hud-quality-btn" onclick="toggleQualityPopover(event)" aria-label="Chọn độ phân giải video" aria-haspopup="true" aria-expanded="false">
-            <span id="qualityBtnLabel">Auto · HD</span>
+            <span id="qualityBtnLabel" class="hud-q-stack"><span class="hud-q-tag">AUTO</span><span class="hud-q-val">HD</span></span>
           </button>
           <button id="muteBtn" type="button" class="hud-btn" onclick="toggleMute()" aria-label="Bật hoặc tắt tiếng">🔊</button>
           <div id="hudVolumeGroup" class="hud-vol-group" role="group" aria-label="Tăng hoặc giảm âm lượng">
@@ -3480,7 +3564,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v39 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v40 • Lưu cục bộ trên thiết bị</p>
         </div>
         <div class="parent-header-actions">
           <button id="btnReturnParentHome" type="button" class="btn btn-return-home btn-return-parent" onclick="openParentWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Bố Mẹ</span></button>
@@ -4031,9 +4115,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v39';
+    const STORAGE_KEY = 'kenh_be_xem_state_v40';
     const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v39',
       'kenh_be_xem_state_v38',
       'kenh_be_xem_state_v37',
       'kenh_be_xem_state_v36',
@@ -5479,8 +5564,8 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Kênh Bố Mẹ <span class="v-badge">v39</span>'
-          : 'Kênh Của Bé <span class="v-badge">v39</span>';
+          ? 'Kênh Bố Mẹ <span class="v-badge">v40</span>'
+          : 'Kênh Của Bé <span class="v-badge">v40</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
@@ -7315,7 +7400,7 @@
       const btn = document.getElementById('autoPlayNextBtn');
       const lbl = document.getElementById('autoPlayNextLabel');
       if (btn) btn.classList.toggle('active', enabled);
-      if (lbl) lbl.textContent = enabled ? 'Auto: Bật' : 'Auto: Tắt';
+      if (lbl) lbl.textContent = enabled ? '⏭ Bật' : '⏭ Tắt';
     }
 
     function toggleAutoPlayNext() {
@@ -7505,9 +7590,9 @@
       const live = getLiveQualityDisplayText();
       if (lbl) {
         if (pref === 'auto') {
-          lbl.textContent = live ? ('Auto · ' + live) : 'Auto · HD';
+          lbl.innerHTML = '<span class="hud-q-tag">AUTO</span><span class="hud-q-val">' + escapeHtml(live || 'HD') + '</span>';
         } else {
-          lbl.textContent = qualityIdToShortLabel(pref) || pref;
+          lbl.innerHTML = '<span class="hud-q-val">' + escapeHtml(qualityIdToShortLabel(pref) || pref) + '</span>';
         }
       }
       if (btn) {
@@ -12259,7 +12344,7 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '39',
+        version: '40',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
@@ -12291,7 +12376,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v39-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v40-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -12299,7 +12384,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v39-backup.json';
+        a.download = 'kenh-be-xem-v40-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -12342,7 +12427,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v39-full-backup.zip',
+          filename: 'kenh-be-xem-v40-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -12603,7 +12688,7 @@
         document.documentElement.classList.add('is-native-app');
         if (isIpadNative()) document.documentElement.classList.add('is-ipad-native');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v39 • iPad/iPhone độc lập • Độ phân giải, Âm lượng & Phát nền mượt';
+        if (subEl) subEl.textContent = 'Phiên bản v40 • iPad/iPhone độc lập • Phát nền iPad HLS, Độ phân giải & Âm lượng';
       }
       loadFsPreference();
       injectWebAppManifest();
