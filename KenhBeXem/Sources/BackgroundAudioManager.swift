@@ -89,6 +89,12 @@ final class BackgroundAudioManager {
     private var warmReadyDuration: Double = 0
     private var warmPreSeekedAt: Date?
     private var warmPreSeekTargetSec: Double = 0
+    // v45 FIX: Freeze playing state at sceneWillResignActive so iOS auto-pause on direct screen lock
+    // never overwrites snap.isPlaying = false before sceneDidEnterBackground hands off audio!
+    private var resignWasPlaying = false
+    private var resignMarkedAt: Date?
+    private var lastPlayingAt: Date?
+    private var lastPlayingItemId: String = ""
 
     // Active background AVPlayer state
     private var player: AVPlayer?
@@ -132,6 +138,10 @@ final class BackgroundAudioManager {
             let active = (body["active"] as? Bool) ?? false
             if !active {
                 self.currentSnapshot = nil
+                self.resignWasPlaying = false
+                self.resignMarkedAt = nil
+                self.lastPlayingAt = nil
+                self.lastPlayingItemId = ""
                 self.queue.removeAll()
                 self.preResolveWorkItem?.cancel()
                 self.preResolveWorkItem = nil
@@ -147,11 +157,28 @@ final class BackgroundAudioManager {
             let channel = (body["channel"] as? String) ?? "Kênh Bé Xem"
             let currentTime = (body["currentTime"] as? NSNumber)?.doubleValue ?? 0
             let duration = (body["duration"] as? NSNumber)?.doubleValue ?? 0
-            let isPlaying = (body["playing"] as? Bool) ?? false
+            let rawIsPlaying = (body["playing"] as? Bool) ?? false
+            let userPaused = (body["userPaused"] as? Bool) ?? false
             let isLooping = (body["isLooping"] as? Bool) ?? false
             let autoPlayNext = (body["autoPlayNext"] as? Bool) ?? true
             let bgAudioAllowed = (body["bgAudioAllowed"] as? Bool) ?? false
             let isKidMode = (body["isKidMode"] as? Bool) ?? false
+
+            if rawIsPlaying {
+                self.lastPlayingAt = Date()
+                self.lastPlayingItemId = itemId
+            } else if userPaused {
+                self.lastPlayingAt = nil
+                self.lastPlayingItemId = ""
+                self.resignWasPlaying = false
+                self.resignMarkedAt = nil
+            }
+
+            let inResignWindow = !userPaused
+                && self.resignWasPlaying
+                && (self.resignMarkedAt.map { Date().timeIntervalSince($0) < 3.5 } == true)
+                && (self.currentSnapshot?.itemId == itemId)
+            let isPlaying = rawIsPlaying || inResignWindow
 
             let snap = PlaybackSnapshot(
                 itemId: itemId,
@@ -552,6 +579,8 @@ final class BackgroundAudioManager {
                 return
             }
 
+            self.resignWasPlaying = true
+            self.resignMarkedAt = Date()
             self.prewarmCurrentTrackIfNeeded()
             guard let wp = self.warmPlayer, self.warmItemId == snap.itemId else { return }
 
@@ -578,6 +607,8 @@ final class BackgroundAudioManager {
     func cancelImminentBackgroundPrep() {
         let block: () -> Void = { [weak self] in
             guard let self = self, !self.isActive else { return }
+            self.resignWasPlaying = false
+            self.resignMarkedAt = nil
             self.warmPreSeekedAt = nil
             self.warmPreSeekTargetSec = 0
             self.warmPlayer?.pause()
@@ -592,7 +623,10 @@ final class BackgroundAudioManager {
     func shouldHandoffOnBackground() -> Bool {
         guard !ExternalDisplayManager.shared.isConnected else { return false }
         guard let snap = currentSnapshot else { return false }
-        return snap.bgAudioAllowed && snap.isPlaying && !snap.itemId.isEmpty
+        let frozenPlaying = resignWasPlaying && (resignMarkedAt.map { Date().timeIntervalSince($0) < 3.5 } == true)
+        let recentPlaying = (lastPlayingItemId == snap.itemId)
+            && (lastPlayingAt.map { Date().timeIntervalSince($0) < 1.5 } == true)
+        return snap.bgAudioAllowed && (snap.isPlaying || frozenPlaying || recentPlaying) && !snap.itemId.isEmpty
     }
 
     /// Starts native AVPlayer audio-only playback when the app enters background / screen locks.
@@ -796,6 +830,10 @@ final class BackgroundAudioManager {
             switchedTrack: switchedTrackInBg
         )
 
+        resignWasPlaying = false
+        resignMarkedAt = nil
+        lastPlayingAt = nil
+        lastPlayingItemId = ""
         teardownNativePlayer(restoreForegroundAudioSession: true)
         return result
     }
@@ -803,6 +841,10 @@ final class BackgroundAudioManager {
     func stopImmediatelyForTimerExpired() {
         let block: () -> Void = { [weak self] in
             guard let self = self else { return }
+            self.resignWasPlaying = false
+            self.resignMarkedAt = nil
+            self.lastPlayingAt = nil
+            self.lastPlayingItemId = ""
             self.teardownWarmPlayer()
             guard self.isActive else { return }
             self.teardownNativePlayer(restoreForegroundAudioSession: true)

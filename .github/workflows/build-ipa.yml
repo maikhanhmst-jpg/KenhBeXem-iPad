@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v44.ipa
+          rm -rf Payload KenhBeXem-v45.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v44.ipa Payload
-          ls -lh KenhBeXem-v44.ipa
+          zip -qry KenhBeXem-v45.ipa Payload
+          ls -lh KenhBeXem-v45.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v44-IPA
-          path: KenhBeXem-v44.ipa
+          name: KenhBeXem-v45-IPA
+          path: KenhBeXem-v45.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v44-latest"
+          TAG="v45-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v44.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v45.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v44.ipa \
-              --title "Kênh Bé Xem v44 (iPad / iPhone XS Max / iPhone 7 Plus)" \
-              --notes "Bản v44 (Gộp 2 nâng cấp lớn): (1) Khắc phục triệt để 360p trên iPhone 7 Plus & XS Max theo Hướng 1 — dùng 2 client InnerTube không cần PO Token là IOS_PRODUCER (chạy tốt cả video thiếu nhi Kênh Của Bé, chuẩn H.264 + AAC phần cứng A10) và VISIONOS (hỗ trợ 1440p trên XS Max), ghép DASH tách rời thành Playlist HLS v7 fMP4 ảo (VirtualHLSBuilder đọc 2KB atom sidx, không proxy video) phát bằng 1 AVPlayer duy nhất đồng bộ hình-tiếng 100%, kèm nhãn độ phân giải thực tế gọn ở góc tiêu đề HUD; (2) Sửa triệt để lỗi 'Load failed' khi làm mới Đề xuất (trang chủ + player) và lỗi tìm kiếm không ra kết quả sau khi ngủ nền/qua đêm — chuyển hẳn Đề xuất/Tìm kiếm/Metadata sang IPC trực tiếp qua nativeBridge (không phụ thuộc cổng localhost), cho phép tìm kiếm mới ghi đè ngay yêu cầu cũ, cập nhật YouTube clientVersion mới và tự re-bind LocalWebServer đúng cổng khi mở lại app; (3) Giữ nguyên iPad Pro Desktop MSE 1440p (2K), HDMI TV 2160p (4K), Volume HUD 3 lớp, Timer sát mép 0px iPhone 7 Plus và phát nền khóa màn hình."
+            gh release create "$TAG" KenhBeXem-v45.ipa \
+              --title "Kênh Bé Xem v45 (iPad / iPhone XS Max / iPhone 7 Plus)" \
+              --notes "Bản v45 (6 nâng cấp đồng bộ cho iPhone 7 Plus, iPhone XS Max & iPad Pro): (1) Sửa triệt để lỗi khóa màn hình trực tiếp trong app bị tắt tiếng nền — đóng băng trạng thái đang phát tại sceneWillResignActive (kèm bảo vệ 1.5s khi iOS auto-pause sớm và phân biệt userPaused), đồng thời tách AVPlayerLayer theo chuẩn Apple QA1668 trước khi khóa màn hình; (2) Gộp công tắc phát tiếng nền — bỏ nút riêng của Kênh Của Bé, mặc định bật cho cả 2 kênh như Kênh Bố Mẹ (đồng hồ hẹn giờ của Bé vẫn đếm và tự tắt tiếng + khóa app đúng lúc hết giờ); (3) Sửa lỗi nút - / + âm lượng trên màn hình không đổi tiếng loa thật — điều khiển trực tiếp phần cứng qua AVSystemController (kèm dự phòng gắn tạm MPVolumeView 450ms rồi gỡ) giúp thay đổi âm lượng loa thật trên cả 3 máy và vẫn luôn hiện thanh Volume HUD hệ thống cho cả nút cứng lẫn nút trên màn hình; (4) Khi cắm HDMI xuất ra Tivi, thanh điều khiển luôn hiển thị cố định (không tự ẩn), rút HDMI tự khôi phục tự ẩn sau 3.5 giây; (5) Làm mượt cuộn cuối trang màn hình chính tải thêm Đề xuất — prefetch sớm bằng IntersectionObserver (1100px), rAF throttle, thẻ skeleton shimmer, giảm cooldown xuống 350ms, tự xoay seed khi trang kế tiếp rỗng, decoding='async' và CSS layout containment; (6) Thêm nút lên đầu / xuống cuối danh sách ngay trong thanh cuộn video của Player."
           fi

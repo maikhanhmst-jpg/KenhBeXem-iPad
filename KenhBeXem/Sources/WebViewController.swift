@@ -35,13 +35,17 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var localKidWatchdogTimer: DispatchSourceTimer?
     private var localTimeUpBgTaskId: UIBackgroundTaskIdentifier = .invalid
     private var localTimeUpBgEndWorkItem: DispatchWorkItem?
-    // v41: Native system volume controller (MPVolumeView kept OFF view hierarchy so System Volume HUD ALWAYS appears
-    // on both hardware buttons & in-app +/- buttons, plus 3-layer sync: SystemVolumeDidChange + slider + outputVolume KVO)
+    // v45: Real hardware speaker volume controller (AVSystemController primary + ephemeral off-screen MPVolumeView fallback).
+    // MPVolumeView is NEVER kept attached permanently, so iOS/iPadOS ALWAYS shows the native System Volume HUD
+    // on both hardware buttons and in-app - / + buttons across iPhone 7 Plus, iPhone XS Max, and iPad Pro.
     private var hiddenVolumeView: MPVolumeView?
     private var volumeObserver: NSKeyValueObservation?
     private var systemVolumeObservers: [NSObjectProtocol] = []
     private var lastKnownSystemVolume: Float = 1.0
     private var hasReceivedVolumeEvent = false
+    private var lastUiVolumeSetAt: Date?
+    private var ephemeralVolumeRemoveWorkItem: DispatchWorkItem?
+    private var volumeVerifyWorkItem: DispatchWorkItem?
     private var bgPauseFallbackWorkItem: DispatchWorkItem?
     // v43 (Phương án 2): Native AVPlayerLayer HLS HD player for iPhone (1080p iPhone 7 Plus, 1440p/1080p XS Max)
     private var nativeHLSPlayer: NativeHLSPlayer?
@@ -63,6 +67,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     deinit {
         loadWatchdogWorkItem?.cancel()
         bgPauseFallbackWorkItem?.cancel()
+        ephemeralVolumeRemoveWorkItem?.cancel()
+        volumeVerifyWorkItem?.cancel()
+        hiddenVolumeView?.removeFromSuperview()
         cancelLocalKidWatchdogTimer()
         endBriefLocalTimeUpBgTask()
         volumeObserver?.invalidate()
@@ -79,10 +86,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     private func setupSystemVolumeController() {
-        // v41 FIX: Do NOT call view.addSubview(volView)!
-        // Keeping MPVolumeView in memory (not attached to any UIWindow) lets JS +/- buttons adjust hardware volume
-        // while allowing iOS/iPadOS to ALWAYS display the native System Volume HUD on both hardware & UI button presses.
-        let volView = MPVolumeView(frame: .zero)
+        // v45 FIX: Do NOT attach MPVolumeView to view hierarchy at startup!
+        // Keeping MPVolumeView detached lets iOS/iPadOS ALWAYS display the native System Volume HUD.
+        let volView = MPVolumeView(frame: CGRect(x: -1000, y: -1000, width: 1, height: 1))
+        volView.alpha = 0.01
+        volView.isUserInteractionEnabled = false
         volView.layoutIfNeeded()
         self.hiddenVolumeView = volView
         self.lastKnownSystemVolume = max(0.0, min(1.0, AVAudioSession.sharedInstance().outputVolume))
@@ -132,11 +140,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     private func currentLiveSystemVolume() -> Float {
-        let sessionVol = AVAudioSession.sharedInstance().outputVolume
-        if hasReceivedVolumeEvent {
+        if let lastSet = lastUiVolumeSetAt, Date().timeIntervalSince(lastSet) < 0.35 {
             return max(0.0, min(1.0, lastKnownSystemVolume))
         }
-        return max(0.0, min(1.0, sessionVol))
+        let sessionVol = AVAudioSession.sharedInstance().outputVolume
+        if sessionVol >= 0.0 && sessionVol <= 1.0 {
+            return sessionVol
+        }
+        return max(0.0, min(1.0, lastKnownSystemVolume))
     }
 
     private func recordAndPushSystemVolume(_ rawVolume: Float) {
@@ -159,6 +170,56 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         ])
     }
 
+    /// Primary real-hardware speaker volume setter via AVSystemController (works on iOS 15-17 TrollStore,
+    /// changes true speaker volume AND triggers the native System Volume HUD automatically).
+    private func setHardwareVolumeViaAVSystemController(_ volume: Float) -> Bool {
+        let clamped = max(0.0, min(1.0, volume))
+        guard let cls = NSClassFromString("AVSystemController") as? NSObject.Type else {
+            return false
+        }
+        let sharedSel = NSSelectorFromString("sharedAVSystemController")
+        guard cls.responds(to: sharedSel),
+              let controller = cls.perform(sharedSel)?.takeUnretainedValue() else {
+            return false
+        }
+        let setSel = NSSelectorFromString("setVolumeTo:forCategory:")
+        guard let objCls = object_getClass(controller),
+              let method = class_getInstanceMethod(objCls, setSel) else {
+            return false
+        }
+        typealias SetVolumeIMP = @convention(c) (AnyObject, Selector, Float, NSString) -> Bool
+        let imp = method_getImplementation(method)
+        let fn = unsafeBitCast(imp, to: SetVolumeIMP.self)
+        return fn(controller, setSel, clamped, "Audio/Video" as NSString)
+    }
+
+    /// Fallback real-hardware volume setter: briefly attaches MPVolumeView off-screen so MPVolumeSlider
+    /// connects to mediaserverd, applies the volume, then detaches after 450ms so hardware buttons keep System HUD.
+    private func setHardwareVolumeViaEphemeralSlider(_ volume: Float) {
+        guard let volView = hiddenVolumeView, isViewLoaded else { return }
+        let clamped = max(0.0, min(1.0, volume))
+        ephemeralVolumeRemoveWorkItem?.cancel()
+        if volView.superview == nil {
+            volView.frame = CGRect(x: -1000, y: -1000, width: 1, height: 1)
+            volView.alpha = 0.01
+            volView.isUserInteractionEnabled = false
+            view.addSubview(volView)
+            volView.layoutIfNeeded()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self = self, let slider = self.currentVolumeSlider() else { return }
+            slider.setValue(clamped, animated: false)
+            slider.sendActions(for: .valueChanged)
+            slider.sendActions(for: .touchUpInside)
+        }
+        let removeWork = DispatchWorkItem { [weak self] in
+            self?.hiddenVolumeView?.removeFromSuperview()
+            self?.ephemeralVolumeRemoveWorkItem = nil
+        }
+        ephemeralVolumeRemoveWorkItem = removeWork
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: removeWork)
+    }
+
     private func adjustSystemVolume(delta: Float) {
         let block: () -> Void = { [weak self] in
             guard let self = self else { return }
@@ -170,12 +231,27 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             let next = max(0.0, min(1.0, current + delta))
             self.lastKnownSystemVolume = next
             self.hasReceivedVolumeEvent = true
-            if let slider = self.currentVolumeSlider() {
-                slider.setValue(next, animated: false)
-                slider.sendActions(for: .valueChanged)
-                slider.sendActions(for: .touchUpInside)
+            self.lastUiVolumeSetAt = Date()
+
+            let applied = self.setHardwareVolumeViaAVSystemController(next)
+            if !applied {
+                self.setHardwareVolumeViaEphemeralSlider(next)
             }
             self.pushNativeVolumeToJS(volume: next)
+
+            // Verify actual hardware outputVolume after 140ms; if AVSystemController didn't move it, trigger fallback
+            self.volumeVerifyWorkItem?.cancel()
+            let verifyWork = DispatchWorkItem { [weak self] in
+                guard let self = self else { return }
+                let actual = AVAudioSession.sharedInstance().outputVolume
+                if applied && abs(actual - next) > 0.06 && abs(actual - current) < 0.015 {
+                    self.setHardwareVolumeViaEphemeralSlider(next)
+                } else if actual >= 0.0 && actual <= 1.0 && abs(actual - self.lastKnownSystemVolume) > 0.02 {
+                    self.recordAndPushSystemVolume(actual)
+                }
+            }
+            self.volumeVerifyWorkItem = verifyWork
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: verifyWork)
         }
         if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
@@ -189,7 +265,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
             window.__KENH_BE_XEM_IS_IPAD__ = \(isPadFlag);
-            window.__KENH_BE_XEM_APP_VERSION__ = '44';
+            window.__KENH_BE_XEM_APP_VERSION__ = '45';
             window.__KENH_BE_XEM_LAUNCH_ID__ = '\(Self.processLaunchId)';
             """,
             injectionTime: .atDocumentStart,
@@ -422,6 +498,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let block: () -> Void = { [weak self] in
             guard let self = self else { return }
             if !self.isMediaSuspendedByLocalTimer && !ExternalDisplayManager.shared.isConnected {
+                // v45 (Apple QA1668): Detach AVPlayerLayer BEFORE iOS locks screen so AVPlayer doesn't auto-pause
+                // and emit a synthetic paused state that would cancel BackgroundAudioManager handoff.
+                self.nativeHLSPlayer?.prepareForBackgroundTransition()
                 BackgroundAudioManager.shared.prepareForImminentBackground()
             }
         }
@@ -473,6 +552,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             guard let self = self, let wv = self.webView else { return }
             self.bgPauseFallbackWorkItem?.cancel()
             self.bgPauseFallbackWorkItem = nil
+            self.nativeHLSPlayer?.restoreAfterForegroundReturn()
             if let ret = BackgroundAudioManager.shared.stopForForegroundReturn() {
                 self.returningFromNativeBgAudio = true
                 // Wait 90ms for restored .mixWithOthers AVAudioSession to settle before WKWebView seeks & resumes
@@ -501,6 +581,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             guard let self = self, let wv = self.webView else { return }
             self.bgPauseFallbackWorkItem?.cancel()
             self.bgPauseFallbackWorkItem = nil
+            self.nativeHLSPlayer?.restoreAfterForegroundReturn()
             BackgroundAudioManager.shared.cancelImminentBackgroundPrep()
             // Resync system volume in case hardware buttons were pressed while in background or lock screen
             let freshSessionVol = AVAudioSession.sharedInstance().outputVolume
@@ -571,12 +652,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v44-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v45-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
         case "exportFullZipBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v44-full-backup.zip"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v45-full-backup.zip"
             let backupJson = (body["backupJson"] as? String) ?? "{}"
             let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
             exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)

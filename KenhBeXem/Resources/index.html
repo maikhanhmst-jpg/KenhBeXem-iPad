@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v44)</title>
+  <title>Kênh Bé Xem (v45)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -492,6 +492,7 @@
       text-align: left;
       padding: 0;
       touch-action: manipulation;
+      contain: layout style;
       transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
     }
 
@@ -696,6 +697,7 @@
     }
 
     #playerSidebar {
+      position: relative;
       flex: 0 0 auto;
       width: clamp(280px, 31vw, 390px);
       min-height: 0;
@@ -1256,6 +1258,18 @@
 
     #playerBottomHud.hud-hidden * {
       pointer-events: none;
+    }
+
+    /* v45: Luôn hiện & cho phép chạm thanh điều khiển khi kết nối HDMI xuất ra Tivi */
+    html.hdmi-connected #playerTopHud.hud-hidden,
+    html.hdmi-connected #playerBottomHud.hud-hidden {
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }
+
+    html.hdmi-connected #playerTopHud.hud-hidden > *,
+    html.hdmi-connected #playerBottomHud.hud-hidden * {
+      pointer-events: auto !important;
     }
 
     .seek-row {
@@ -2676,6 +2690,98 @@
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
     }
 
+    /* v45: Nút lên đầu / xuống cuối danh sách trong thanh cuộn video của Player */
+    .ps-quick-scroll-fab {
+      position: absolute;
+      right: calc(10px + env(safe-area-inset-right, 0px));
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--pm-bottom-cut, 0px));
+      z-index: 16;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: opacity 0.25s ease, transform 0.2s ease;
+    }
+    .ps-quick-scroll-fab.is-idle {
+      opacity: 0.46;
+    }
+    .ps-quick-scroll-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      background: rgba(15, 36, 56, 0.84);
+      color: #F8FAFC;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      touch-action: manipulation;
+      transition: transform 0.12s ease, opacity 0.18s ease, background 0.18s ease;
+    }
+    .ps-quick-scroll-btn:active {
+      transform: scale(0.92);
+    }
+    .ps-quick-scroll-btn.at-edge {
+      opacity: 0.32;
+    }
+
+    /* v45: Shimmer skeleton row + sentinel for smooth Home Discover bottom infinite scroll */
+    .discover-scroll-sentinel {
+      width: 100%;
+      height: 1px;
+      pointer-events: none;
+    }
+    .discover-skeleton-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+    @media (min-width: 760px) {
+      .discover-skeleton-row { grid-template-columns: repeat(3, 1fr); }
+    }
+    .discover-skel-card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      border: 2px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .discover-skel-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: linear-gradient(90deg, rgba(148, 163, 184, 0.16) 25%, rgba(148, 163, 184, 0.28) 50%, rgba(148, 163, 184, 0.16) 75%);
+      background-size: 200% 100%;
+      animation: kbxShimmer 1.25s ease-in-out infinite;
+    }
+    .discover-skel-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .discover-skel-line {
+      height: 12px;
+      border-radius: 6px;
+      width: 86%;
+      background: linear-gradient(90deg, rgba(148, 163, 184, 0.16) 25%, rgba(148, 163, 184, 0.28) 50%, rgba(148, 163, 184, 0.16) 75%);
+      background-size: 200% 100%;
+      animation: kbxShimmer 1.25s ease-in-out infinite;
+    }
+    .discover-skel-line.short {
+      width: 52%;
+      height: 10px;
+    }
+    @keyframes kbxShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
     /* v33: Nút Refresh & Tải thêm Đề xuất ngay trong cột cuộn Player */
     .ps-head-actions {
       display: inline-flex;
@@ -3215,7 +3321,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v44</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v45</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -3246,6 +3352,12 @@
         </div>
       </div>
       <section id="videoGrid" class="video-grid"></section>
+      <div id="discoverSkeletonRow" class="discover-skeleton-row hidden" aria-hidden="true">
+        <div class="discover-skel-card"><div class="discover-skel-thumb"></div><div class="discover-skel-body"><div class="discover-skel-line"></div><div class="discover-skel-line short"></div></div></div>
+        <div class="discover-skel-card"><div class="discover-skel-thumb"></div><div class="discover-skel-body"><div class="discover-skel-line"></div><div class="discover-skel-line short"></div></div></div>
+        <div class="discover-skel-card"><div class="discover-skel-thumb"></div><div class="discover-skel-body"><div class="discover-skel-line"></div><div class="discover-skel-line short"></div></div></div>
+      </div>
+      <div id="discoverScrollSentinel" class="discover-scroll-sentinel hidden" aria-hidden="true"></div>
       <div id="discoverMoreWrap" class="discover-more-wrap hidden">
         <button id="discoverMoreBtn" type="button" class="btn btn-soft" onclick="loadMoreDiscoverVideos()">⬇ Tải thêm video YouTube</button>
       </div>
@@ -3396,7 +3508,7 @@
       <button id="miniCloseBtn" type="button" class="mini-ctrl-btn mini-close-btn" onclick="event.stopPropagation(); closePlayer();" aria-label="Đóng trình phát">✕</button>
     </div>
 
-    <!-- v26: Cột danh sách video để bé lướt chọn video khác ngay trong trình phát -->
+    <!-- v26/v45: Cột danh sách video để bé lướt chọn video khác ngay trong trình phát -->
     <aside id="playerSidebar" aria-label="Danh sách video">
       <div class="ps-head">
         <div class="ps-head-title">📺 Video tiếp theo <span id="psCount" class="ps-count"></span></div>
@@ -3407,6 +3519,23 @@
       </div>
       <div id="psChips" class="ps-chips"></div>
       <div id="psList" class="ps-list"></div>
+      <!-- v45: Nút lên đầu / xuống cuối danh sách trong thanh cuộn video của Player -->
+      <div id="psQuickScrollFab" class="ps-quick-scroll-fab hidden" aria-label="Cuộn nhanh danh sách video">
+        <button id="psQuickScrollTopBtn" type="button" class="ps-quick-scroll-btn" onclick="scrollSidebarToTop()" aria-label="Lên đầu danh sách" title="Lên đầu danh sách">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="5" x2="19" y2="5"></line>
+            <polyline points="6 14 12 8 18 14"></polyline>
+            <line x1="12" y1="8" x2="12" y2="20"></line>
+          </svg>
+        </button>
+        <button id="psQuickScrollBotBtn" type="button" class="ps-quick-scroll-btn" onclick="scrollSidebarToBottom()" aria-label="Xuống cuối danh sách" title="Xuống cuối danh sách">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="19" x2="19" y2="19"></line>
+            <polyline points="6 10 12 16 18 10"></polyline>
+            <line x1="12" y1="4" x2="12" y2="16"></line>
+          </svg>
+        </button>
+      </div>
     </aside>
     </div>
   </div>
@@ -3426,7 +3555,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v44 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v45 • Lưu cục bộ trên thiết bị</p>
         </div>
         <div class="parent-header-actions">
           <button id="btnReturnParentHome" type="button" class="btn btn-return-home btn-return-parent" onclick="openParentWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Bố Mẹ</span></button>
@@ -3696,7 +3825,7 @@
           </div>
         </div>
 
-        <!-- v37 (Kiểu A + Kiểu 1): Phát tiếng khi khóa màn hình / ẩn app ra ngoài (không cắm HDMI) -->
+        <!-- v37/v45: Phát tiếng khi khóa màn hình / ẩn app (dùng chung cho cả Kênh Bố Mẹ & Kênh Của Bé) -->
         <div class="panel-card">
           <h3 class="panel-title">🔊 Phát tiếng khi khóa màn hình / ẩn app</h3>
           <p style="margin:0 0 12px 0; font-size:13px; color:var(--muted); font-weight:700; line-height:1.45;">
@@ -3704,21 +3833,11 @@
           </p>
           <div class="bg-audio-row">
             <div class="bg-audio-label">
-              <p class="bg-audio-title">🎬 Kênh Bố Mẹ</p>
-              <p class="bg-audio-desc">Mặc định bật — nghe nhạc, podcast hoặc tin tức khi tắt màn hình.</p>
+              <p class="bg-audio-title">🔊 Bật cho cả 2 kênh (Bố Mẹ &amp; Bé)</p>
+              <p class="bg-audio-desc">Mặc định bật — khi xem Kênh Của Bé, đồng hồ hẹn giờ vẫn đếm và tự tắt tiếng + khóa app đúng lúc hết giờ.</p>
             </div>
-            <label class="kbx-switch" aria-label="Bật phát tiếng nền cho Kênh Bố Mẹ">
-              <input id="bgAudioParentToggle" type="checkbox" checked onchange="toggleBgAudioPref('parent', this.checked)" />
-              <span class="kbx-slider"></span>
-            </label>
-          </div>
-          <div class="bg-audio-row">
-            <div class="bg-audio-label">
-              <p class="bg-audio-title">👶 Kênh Của Bé</p>
-              <p class="bg-audio-desc">Mặc định tắt — khi bật, đồng hồ hẹn giờ vẫn đếm và tự tắt tiếng + khóa app đúng lúc hết giờ.</p>
-            </div>
-            <label class="kbx-switch" aria-label="Bật phát tiếng nền cho Kênh Của Bé">
-              <input id="bgAudioKidToggle" type="checkbox" onchange="toggleBgAudioPref('kid', this.checked)" />
+            <label class="kbx-switch" aria-label="Bật phát tiếng nền cho cả 2 kênh">
+              <input id="bgAudioParentToggle" type="checkbox" checked onchange="toggleBgAudioPref('all', this.checked)" />
               <span class="kbx-slider"></span>
             </label>
           </div>
@@ -3977,9 +4096,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v44';
+    const STORAGE_KEY = 'kenh_be_xem_state_v45';
     const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v44',
       'kenh_be_xem_state_v43',
       'kenh_be_xem_state_v42',
       'kenh_be_xem_state_v41',
@@ -4035,7 +4155,7 @@
         pin: DEFAULT_PIN,
         autoPlayNext: true,
         bgAudioParent: true,
-        bgAudioKid: false,
+        bgAudioKid: true,
         timerLimitMin: DEFAULT_TIMER_MIN,
         remainingSec: DEFAULT_TIMER_MIN * 60,
         timerRunning: false,
@@ -4641,11 +4761,12 @@
           ? rawParent.playlists.filter(function (pl) { return pl && pl.listId; })
           : [];
 
+        const unifiedBgAudio = typeof parsed.bgAudioParent === 'boolean' ? parsed.bgAudioParent : true;
         return {
           pin: pin,
           autoPlayNext: typeof parsed.autoPlayNext === 'boolean' ? parsed.autoPlayNext : true,
-          bgAudioParent: typeof parsed.bgAudioParent === 'boolean' ? parsed.bgAudioParent : true,
-          bgAudioKid: typeof parsed.bgAudioKid === 'boolean' ? parsed.bgAudioKid : false,
+          bgAudioParent: unifiedBgAudio,
+          bgAudioKid: unifiedBgAudio,
           timerLimitMin: timerLimitMin,
           remainingSec: remainingSec,
           timerRunning: timerRunning,
@@ -5426,8 +5547,8 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Kênh Bố Mẹ <span class="v-badge">v44</span>'
-          : 'Kênh Của Bé <span class="v-badge">v44</span>';
+          ? 'Kênh Bố Mẹ <span class="v-badge">v45</span>'
+          : 'Kênh Của Bé <span class="v-badge">v45</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
@@ -5520,24 +5641,27 @@
 
       const list = getFilteredVideos();
       gridEl.innerHTML = '';
+      const dsCur = getDiscoverState(watchAudience);
+      const showMore = isDisc && list.length > 0 && (Boolean(dsCur.continuation) || !dsCur.query);
       if (discMoreWrap) {
-        const ds = getDiscoverState(watchAudience);
-        const showMore = isDisc && list.length > 0 && (Boolean(ds.continuation) || !ds.query);
         discMoreWrap.classList.toggle('hidden', !showMore);
         const moreBtn = document.getElementById('discoverMoreBtn');
         if (moreBtn) {
-          moreBtn.disabled = Boolean(ds.loadingMore || ds.loadingRefresh);
-          moreBtn.textContent = (ds.loadingMore || ds.loadingRefresh) ? '⏳ Đang tải thêm...' : '⬇ Tải thêm video YouTube';
+          moreBtn.disabled = Boolean(dsCur.loadingMore || dsCur.loadingRefresh);
+          moreBtn.textContent = (dsCur.loadingMore || dsCur.loadingRefresh) ? '⏳ Đang tải thêm...' : '⬇ Tải thêm video YouTube';
         }
       }
+      const skelRow = document.getElementById('discoverSkeletonRow');
+      if (skelRow) skelRow.classList.toggle('hidden', !(isDisc && dsCur.loadingMore));
+      const sentinel = document.getElementById('discoverScrollSentinel');
+      if (sentinel) sentinel.classList.toggle('hidden', !showMore);
 
       if (list.length === 0) {
         if (isDisc) {
           emptyEl.classList.add('hidden');
-          const ds = getDiscoverState(watchAudience);
-          const msg = ds.loading
+          const msg = dsCur.loading
             ? '⏳ Đang tải danh sách video đề xuất từ YouTube...'
-            : (ds.error || 'Chưa có video đề xuất. Nhấn "🔄 Đổi đề xuất" hoặc nhập từ khóa để tìm video YouTube!');
+            : (dsCur.error || 'Chưa có video đề xuất. Nhấn "🔄 Đổi đề xuất" hoặc nhập từ khóa để tìm video YouTube!');
           gridEl.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:34px 16px; color:var(--muted); font-weight:800;">' + escapeHtml(msg) + '</div>';
           return;
         }
@@ -5546,9 +5670,11 @@
       }
       emptyEl.classList.add('hidden');
 
+      const frag = document.createDocumentFragment();
       list.forEach(function (item) {
-        gridEl.appendChild(buildHomeVideoCard(item, isDisc));
+        frag.appendChild(buildHomeVideoCard(item, isDisc));
       });
+      gridEl.appendChild(frag);
       requestAnimationFrame(updateQuickScrollFab);
     }
 
@@ -5608,7 +5734,7 @@
 
       card.innerHTML =
         '<div class="thumb-wrap">' +
-          '<img src="' + escapeHtml(thumbUrl) + '" alt="' + escapeHtml(item.title) + '" loading="lazy" onerror="handleThumbError(this, \'' + safeYtId + '\', \'' + safeLabel + '\')" />' +
+          '<img src="' + escapeHtml(thumbUrl) + '" alt="' + escapeHtml(item.title) + '" loading="lazy" decoding="async" onerror="handleThumbError(this, \'' + safeYtId + '\', \'' + safeLabel + '\')" />' +
           badgeHtml +
           durBadge +
           progressBarHtml +
@@ -5636,10 +5762,18 @@
       const ds = getDiscoverState(aud);
       const isLoadingMore = Boolean(ds.loadingMore);
       if (isDiscoverActive()) {
+        const showMore = ds.items.length > 0 && (Boolean(ds.continuation) || !ds.query);
         const discMoreWrap = document.getElementById('discoverMoreWrap');
         if (discMoreWrap) {
-          const showMore = ds.items.length > 0 && (Boolean(ds.continuation) || !ds.query);
           discMoreWrap.classList.toggle('hidden', !showMore);
+        }
+        const skelRow = document.getElementById('discoverSkeletonRow');
+        if (skelRow) {
+          skelRow.classList.toggle('hidden', !isLoadingMore);
+        }
+        const sentinel = document.getElementById('discoverScrollSentinel');
+        if (sentinel) {
+          sentinel.classList.toggle('hidden', !showMore);
         }
         const moreBtn = document.getElementById('discoverMoreBtn');
         if (moreBtn) {
@@ -5704,7 +5838,7 @@
         : '';
       btn.innerHTML =
         '<div class="ps-thumb">' +
-          '<img src="' + escapeHtml(thumbUrl) + '" alt="" loading="lazy" onerror="handleThumbError(this, \'' + safeYtId + '\', \'' + safeLabel + '\')" />' +
+          '<img src="' + escapeHtml(thumbUrl) + '" alt="" loading="lazy" decoding="async" onerror="handleThumbError(this, \'' + safeYtId + '\', \'' + safeLabel + '\')" />' +
           (isCur ? '<div class="ps-now">▶ ĐANG PHÁT</div>' : badge) +
           psProgHtml +
         '</div>' +
@@ -5752,6 +5886,7 @@
         moreBtn.remove();
       }
       updateDiscoverLoadingMoreUI(watchAudience);
+      requestAnimationFrame(updateSidebarQuickScrollFab);
     }
 
     // ==================== v30: YOUTUBE DISCOVER + SEARCH + ADD TO PLAYLIST/CHANNEL ====================
@@ -5876,57 +6011,32 @@
         const modalPre = document.getElementById('playerModal');
         if (modalPre && !modalPre.classList.contains('hidden') && !isPlayerMinimized) renderPlayerSidebar(false);
       } else {
-        // v37: True Append — only flip bottom load-more label; never wipe grid or flicker top Refresh button!
+        // v37/v45: True Append — show subtle shimmer skeleton row & flip bottom label; never wipe grid!
         updateDiscoverLoadingMoreUI(aud);
       }
 
-      let mapped = [];
-      try {
-        let endpoint = '/api/yt/discover';
-        let nativeAction = 'ytDiscover';
-        let body = { audience: aud };
-        if (ds.query) {
-          endpoint = '/api/yt/search';
-          nativeAction = 'ytSearch';
-          body = isAppend && ds.continuation ? { query: ds.query, token: ds.continuation } : { query: ds.query };
-        } else if (isAppend && ds.continuation) {
-          body = { audience: aud, token: ds.continuation, mode: ds.mode || 'next' };
-        } else {
-          if (isAppend) ds.seedIdx = (ds.seedIdx || 0) + 1;
-          let seeds = pickDiscoverSeeds(aud, ds.seedIdx);
-          if (!isAppend && ds.overrideSeed && /^[a-zA-Z0-9_-]{11}$/.test(ds.overrideSeed)) {
-            seeds = [ds.overrideSeed].concat(seeds.filter(function (x) { return x !== ds.overrideSeed; })).slice(0, 3);
-            ds.overrideSeed = '';
-          }
-          body = { audience: aud, seeds: seeds };
-        }
-
-        let data = null;
+      const fetchPage = async function (endpoint, nativeAction, reqBody) {
         if (isNativeApp()) {
           // v44 FIX: Direct in-process WKScriptMessageHandler IPC (immune to LocalWebServer socket sleep / Load failed!)
-          data = await callNativeYT(nativeAction, body);
-        } else {
-          const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-          });
-          if (!res.ok) throw new Error('Không kết nối được dịch vụ đề xuất YouTube.');
-          data = await res.json();
+          return await callNativeYT(nativeAction, reqBody);
         }
-        if (ds.requestSeq !== mySeq) return;
-        if (!data || !data.ok) throw new Error((data && data.error) || 'Không tải được video từ YouTube.');
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(reqBody)
+        });
+        if (!res.ok) throw new Error('Không kết nối được dịch vụ đề xuất YouTube.');
+        return await res.json();
+      };
 
-        const rawItems = Array.isArray(data.items) ? data.items : [];
-        const existingInFeed = {};
-        ds.items.forEach(function (x) { if (x && x.ytId) existingInFeed[x.ytId] = true; });
-
+      const mapNewItems = function (rawItems, existingMap) {
+        const out = [];
         rawItems.forEach(function (r) {
-          if (!r || !r.ytId || existingInFeed[r.ytId]) return;
+          if (!r || !r.ytId || existingMap[r.ytId]) return;
           // In auto-Discover mode (no search query), strictly exclude videos already added to this warehouse!
           if (!ds.query && isYtVideoInStore(r.ytId, aud)) return;
-          existingInFeed[r.ytId] = true;
-          mapped.push({
+          existingMap[r.ytId] = true;
+          out.push({
             id: 'disc-' + r.ytId,
             type: 'video',
             isDiscover: true,
@@ -5941,6 +6051,54 @@
             playlistIds: []
           });
         });
+        return out;
+      };
+
+      let mapped = [];
+      try {
+        let endpoint = '/api/yt/discover';
+        let nativeAction = 'ytDiscover';
+        let body = { audience: aud };
+        let usedContinuation = false;
+        if (ds.query) {
+          endpoint = '/api/yt/search';
+          nativeAction = 'ytSearch';
+          body = isAppend && ds.continuation ? { query: ds.query, token: ds.continuation } : { query: ds.query };
+        } else if (isAppend && ds.continuation) {
+          usedContinuation = true;
+          body = { audience: aud, token: ds.continuation, mode: ds.mode || 'next' };
+        } else {
+          if (isAppend) ds.seedIdx = (ds.seedIdx || 0) + 1;
+          let seeds = pickDiscoverSeeds(aud, ds.seedIdx);
+          if (!isAppend && ds.overrideSeed && /^[a-zA-Z0-9_-]{11}$/.test(ds.overrideSeed)) {
+            seeds = [ds.overrideSeed].concat(seeds.filter(function (x) { return x !== ds.overrideSeed; })).slice(0, 3);
+            ds.overrideSeed = '';
+          }
+          body = { audience: aud, seeds: seeds };
+        }
+
+        let data = await fetchPage(endpoint, nativeAction, body);
+        if (ds.requestSeq !== mySeq) return;
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Không tải được video từ YouTube.');
+
+        const existingInFeed = {};
+        ds.items.forEach(function (x) { if (x && x.ytId) existingInFeed[x.ytId] = true; });
+        mapped = mapNewItems(Array.isArray(data.items) ? data.items : [], existingInFeed);
+
+        // v45: If an auto-Discover append returns 0 fresh videos (exhausted continuation or all duplicates),
+        // seamlessly rotate to the next seed once inside the same load cycle so scrolling never stalls!
+        if (isAppend && mapped.length === 0 && !ds.query) {
+          ds.seedIdx = (ds.seedIdx || 0) + 1;
+          const retrySeeds = pickDiscoverSeeds(aud, ds.seedIdx);
+          const retryData = await fetchPage('/api/yt/discover', 'ytDiscover', { audience: aud, seeds: retrySeeds });
+          if (ds.requestSeq !== mySeq) return;
+          if (retryData && retryData.ok) {
+            mapped = mapNewItems(Array.isArray(retryData.items) ? retryData.items : [], existingInFeed);
+            data = retryData;
+          } else if (usedContinuation) {
+            data.continuation = '';
+          }
+        }
 
         if (isAppend) {
           if (mapped.length > 0) {
@@ -5970,7 +6128,7 @@
             const modal = document.getElementById('playerModal');
             if (modal && !modal.classList.contains('hidden') && !isPlayerMinimized) renderPlayerSidebar(false);
           } else {
-            // v37: Append new cards seamlessly in place (preserves scrollY on Home & prevents Refresh button flicker in Sidebar)
+            // v37/v45: Append new cards seamlessly in place (preserves scrollY on Home & prevents Refresh button flicker in Sidebar)
             appendDiscoverHomeCards(mapped);
             const modal = document.getElementById('playerModal');
             if (modal && !modal.classList.contains('hidden') && !isPlayerMinimized) {
@@ -7338,6 +7496,8 @@
           tvLastCur = handoffSec;
           tvIsPlaying = !handoffPaused;
           sendTVCommand(buildTVPlayPayload(currentPlayingItem, handoffSec, handoffPaused));
+          // v45: Khi xuất HDMI ra Tivi, luôn giữ thanh điều khiển hiện sẵn như bảng điều khiển từ xa
+          showHud(false);
         } else {
           sendTVCommand({ type: 'stop', kidTimerDeadlineMs: getActiveKidTimerDeadlineMs() });
         }
@@ -7348,6 +7508,8 @@
           localResumeStartSec = tvLastCur > 1 ? tvLastCur : 0;
           localResumeStartPaused = !tvIsPlaying && tvLastCur > 1;
           openPlayer(resumeItem, { preserveResume: true });
+        } else if (isPlayerOpen) {
+          showHud(isPlayerCurrentlyPlaying());
         }
       }
     };
@@ -7446,9 +7608,10 @@
       if (botHud) botHud.classList.remove('hud-hidden');
       if (isNativeApp()) postNativeMessage({ action: 'queryVolume' });
       clearTimeout(hudHideTimer);
-      if (autoHide && !isScrubbing) {
+      // v45: Không tự ẩn thanh điều khiển khi đang cắm HDMI xuất ra Tivi
+      if (autoHide && !isScrubbing && !isExternalDisplayConnected) {
         hudHideTimer = setTimeout(function () {
-          if (isPlayerCurrentlyPlaying() && !isScrubbing) {
+          if (isPlayerCurrentlyPlaying() && !isScrubbing && !isExternalDisplayConnected) {
             hideHud();
           }
         }, 3500);
@@ -7456,6 +7619,10 @@
     }
 
     function hideHud() {
+      if (isExternalDisplayConnected) {
+        showHud(false);
+        return;
+      }
       isHudVisible = false;
       const topHud = document.getElementById('playerTopHud');
       const botHud = document.getElementById('playerBottomHud');
@@ -7465,6 +7632,10 @@
     }
 
     function toggleHudOnTap() {
+      if (isExternalDisplayConnected) {
+        showHud(false);
+        return;
+      }
       if (isHudVisible && isPlayerCurrentlyPlaying()) {
         hideHud();
       } else {
@@ -9513,6 +9684,7 @@
       requestAnimationFrame(function () {
         fitPlayerToViewport(true);
         if (next) scrollPlayerSidebarToActive();
+        updateSidebarQuickScrollFab();
       });
       showHud(isPlayerCurrentlyPlaying());
     }
@@ -9521,9 +9693,14 @@
       const listEl = document.getElementById('psList');
       if (!listEl) return;
       const act = listEl.querySelector('.ps-item.active');
-      if (!act) { listEl.scrollTop = 0; return; }
+      if (!act) {
+        listEl.scrollTop = 0;
+        updateSidebarQuickScrollFab();
+        return;
+      }
       // Tự tính scrollTop (không dùng scrollIntoView để tránh WebKit cuộn cả trang làm lệch trình phát)
       listEl.scrollTop = Math.max(0, act.offsetTop - listEl.offsetTop - 8);
+      updateSidebarQuickScrollFab();
     }
 
     function renderPlayerSidebar(scrollToActive) {
@@ -9602,6 +9779,7 @@
           ? '⏳ Đang tải video đề xuất mới từ YouTube...'
           : ((isDiscSidebar && dsSide && dsSide.error) ? escapeHtml(dsSide.error) : 'Chưa có video nào trong mục này.');
         listEl.innerHTML = '<div class="ps-empty">' + emptyMsg + '</div>';
+        requestAnimationFrame(updateSidebarQuickScrollFab);
         return;
       }
 
@@ -9624,6 +9802,8 @@
 
       if (scrollToActive) {
         requestAnimationFrame(scrollPlayerSidebarToActive);
+      } else {
+        requestAnimationFrame(updateSidebarQuickScrollFab);
       }
     }
 
@@ -10142,10 +10322,9 @@
       }
     }
 
-    // ==================== v37: PHÁT TIẾNG KHI TẮT MÀN HÌNH / ẨN APP (KIỂU A + KIỂU 1) ====================
+    // ==================== v37/v45: PHÁT TIẾNG KHI TẮT MÀN HÌNH / ẨN APP (DÙNG CHUNG CẢ 2 KÊNH) ====================
     function isBgAudioEnabledForAudience(aud) {
-      if (aud === 'parent') return state.bgAudioParent !== false;
-      return Boolean(state.bgAudioKid);
+      return state.bgAudioParent !== false;
     }
 
     function isBgAudioEnabledForCurrentAudience() {
@@ -10154,23 +10333,18 @@
 
     function updateBgAudioSettingsUI() {
       const pEl = document.getElementById('bgAudioParentToggle');
-      const kEl = document.getElementById('bgAudioKidToggle');
       if (pEl) pEl.checked = state.bgAudioParent !== false;
-      if (kEl) kEl.checked = Boolean(state.bgAudioKid);
     }
 
     function toggleBgAudioPref(aud, enabled) {
-      if (aud === 'parent') {
-        state.bgAudioParent = Boolean(enabled);
-      } else {
-        state.bgAudioKid = Boolean(enabled);
-      }
+      const next = Boolean(enabled);
+      state.bgAudioParent = next;
+      state.bgAudioKid = next;
       saveState();
       updateBgAudioSettingsUI();
       syncNativeBackgroundAudioConfig();
       syncLocalKidTimerToNative(false);
-      const label = aud === 'parent' ? 'Kênh Bố Mẹ' : 'Kênh Của Bé';
-      showToast((enabled ? '🔊 Đã bật' : '🔇 Đã tắt') + ' phát tiếng khi khóa màn hình / ẩn app cho ' + label + '.', 'success');
+      showToast((next ? '🔊 Đã bật' : '🔇 Đã tắt') + ' phát tiếng khi khóa màn hình / ẩn app cho cả 2 kênh.', 'success');
     }
 
     function syncNativeBackgroundAudioConfig() {
@@ -10228,7 +10402,7 @@
       }
     }
 
-    // v38/v39: Lightweight 500ms playback snapshot synced to Swift RAM (NEVER touches AVAudioSession or MPNowPlayingInfoCenter in foreground!)
+    // v38/v39/v45: Lightweight 500ms playback snapshot synced to Swift RAM (NEVER touches AVAudioSession or MPNowPlayingInfoCenter in foreground!)
     function pushNativeNowPlaying(playing, curSec, durSec, force) {
       if (!isNativeApp() || !currentPlayingItem) return;
       const now = Date.now();
@@ -10267,6 +10441,7 @@
         duration: Math.max(0, Number(dur) || 0),
         currentTime: Math.max(0, Number(cur) || 0),
         playing: Boolean(playing) && !userPausedManually,
+        userPaused: Boolean(userPausedManually),
         isLooping: Boolean(isLooping),
         autoPlayNext: state.autoPlayNext !== false,
         bgAudioAllowed: allowed,
@@ -10560,7 +10735,45 @@
       }
     };
 
-    // ==================== v33: FLOATING QUICK-SCROLL (ĐẦU TRANG / CUỐI TRANG) ====================
+    // ==================== v33/v45: FLOATING QUICK-SCROLL (HOME & PLAYER SIDEBAR) + INTERSECTION PREFETCH ====================
+    let psQuickScrollIdleTimer = null;
+    let discoverScrollObserver = null;
+
+    function maybeAutoLoadMoreDiscoverHome(checkDistance) {
+      if (!isDiscoverActive()) return;
+      const pv = document.getElementById('parentView');
+      if (pv && !pv.classList.contains('hidden')) return;
+      const pm = document.getElementById('playerModal');
+      if (pm && !pm.classList.contains('hidden') && !isPlayerMinimized) return;
+      const ds = getDiscoverState(watchAudience);
+      if (ds.loading || ds.items.length === 0) return;
+      if (!ds.continuation && ds.query) return;
+      if ((ds.consecutiveEmptyAppends || 0) >= 3) return;
+      if ((Date.now() - (ds.lastAutoLoadAt || 0)) < 350) return;
+      if (checkDistance) {
+        const nearBottom = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 1100);
+        if (!nearBottom) return;
+      }
+      loadDiscoverFeed(true);
+    }
+
+    function setupDiscoverScrollObserver() {
+      const sentinel = document.getElementById('discoverScrollSentinel');
+      if (!sentinel || typeof IntersectionObserver !== 'function') return;
+      if (discoverScrollObserver) {
+        try { discoverScrollObserver.disconnect(); } catch (e) {}
+      }
+      discoverScrollObserver = new IntersectionObserver(function (entries) {
+        for (let i = 0; i < entries.length; i++) {
+          if (entries[i].isIntersecting) {
+            maybeAutoLoadMoreDiscoverHome(false);
+            break;
+          }
+        }
+      }, { root: null, rootMargin: '0px 0px 1100px 0px', threshold: 0 });
+      discoverScrollObserver.observe(sentinel);
+    }
+
     function wakeQuickScrollFab() {
       const fab = document.getElementById('quickScrollFab');
       if (!fab) return;
@@ -10609,6 +10822,69 @@
       wakeQuickScrollFab();
       const target = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
       window.scrollTo({ top: target, behavior: 'smooth' });
+    }
+
+    function wakeSidebarQuickScrollFab() {
+      const fab = document.getElementById('psQuickScrollFab');
+      if (!fab) return;
+      fab.classList.remove('is-idle');
+      clearTimeout(psQuickScrollIdleTimer);
+      psQuickScrollIdleTimer = setTimeout(function () {
+        const f = document.getElementById('psQuickScrollFab');
+        if (f) f.classList.add('is-idle');
+      }, 2400);
+    }
+
+    function updateSidebarQuickScrollFab() {
+      const fab = document.getElementById('psQuickScrollFab');
+      const listEl = document.getElementById('psList');
+      const modal = document.getElementById('playerModal');
+      if (!fab || !listEl || !modal) return;
+
+      const visibleSidebar = Boolean(
+        !modal.classList.contains('hidden') &&
+        !isPlayerMinimized &&
+        !modal.classList.contains('ps-collapsed')
+      );
+      const scrollable = (listEl.scrollHeight - listEl.clientHeight) > 140;
+      if (!visibleSidebar || !scrollable) {
+        fab.classList.add('hidden');
+        return;
+      }
+      fab.classList.remove('hidden');
+
+      const y = listEl.scrollTop || 0;
+      const atTop = y < 36;
+      const atBottom = (y + listEl.clientHeight) >= (listEl.scrollHeight - 36);
+      const topBtn = document.getElementById('psQuickScrollTopBtn');
+      const botBtn = document.getElementById('psQuickScrollBotBtn');
+      if (topBtn) topBtn.classList.toggle('at-edge', atTop);
+      if (botBtn) botBtn.classList.toggle('at-edge', atBottom && getActiveChannelFor(watchAudience) !== 'DISCOVER');
+    }
+
+    function scrollSidebarToTop() {
+      const listEl = document.getElementById('psList');
+      if (!listEl) return;
+      wakeSidebarQuickScrollFab();
+      if (typeof listEl.scrollTo === 'function') {
+        listEl.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        listEl.scrollTop = 0;
+      }
+      requestAnimationFrame(updateSidebarQuickScrollFab);
+    }
+
+    function scrollSidebarToBottom() {
+      const listEl = document.getElementById('psList');
+      if (!listEl) return;
+      wakeSidebarQuickScrollFab();
+      const target = listEl.scrollHeight;
+      if (typeof listEl.scrollTo === 'function') {
+        listEl.scrollTo({ top: target, behavior: 'smooth' });
+      } else {
+        listEl.scrollTop = target;
+      }
+      requestAnimationFrame(updateSidebarQuickScrollFab);
     }
 
     function switchParentTab(tab) {
@@ -12432,14 +12708,14 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '44',
+        version: '45',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
         timerLimitMin: state.timerLimitMin,
         autoPlayNext: state.autoPlayNext,
         bgAudioParent: state.bgAudioParent !== false,
-        bgAudioKid: Boolean(state.bgAudioKid),
+        bgAudioKid: state.bgAudioParent !== false,
         channels: state.channels,
         playlists: getTrackedPlaylists('kid'),
         discoverHistory: Array.isArray(state.discoverHistory) ? state.discoverHistory : [],
@@ -12463,7 +12739,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v44-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v45-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -12471,7 +12747,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v44-backup.json';
+        a.download = 'kenh-be-xem-v45-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -12514,7 +12790,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v44-full-backup.zip',
+          filename: 'kenh-be-xem-v45-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -12626,8 +12902,10 @@
 
       if (typeof parsed.pin === 'string' && /^\d{4}$/.test(parsed.pin)) state.pin = parsed.pin;
       if (typeof parsed.autoPlayNext === 'boolean') state.autoPlayNext = parsed.autoPlayNext;
-      if (typeof parsed.bgAudioParent === 'boolean') state.bgAudioParent = parsed.bgAudioParent;
-      if (typeof parsed.bgAudioKid === 'boolean') state.bgAudioKid = parsed.bgAudioKid;
+      if (typeof parsed.bgAudioParent === 'boolean') {
+        state.bgAudioParent = parsed.bgAudioParent;
+        state.bgAudioKid = parsed.bgAudioParent;
+      }
       if (parsed.watchProgress && typeof parsed.watchProgress === 'object') {
         state.watchProgress = sanitizeWatchProgressMap(parsed.watchProgress, null);
       }
@@ -12774,7 +13052,7 @@
         document.documentElement.classList.add('is-native-app');
         if (isIpadNative()) document.documentElement.classList.add('is-ipad-native');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v44 • Native HD fMP4 (iPhone 1080p/2K), iPad 2K & TV 4K';
+        if (subEl) subEl.textContent = 'Phiên bản v45 • Native HD fMP4 (iPhone 1080p/2K), iPad 2K & TV 4K';
       }
       loadFsPreference();
       injectWebAppManifest();
@@ -12820,45 +13098,53 @@
         wtStopAndFlush();
       });
 
-      // v30/v33/v37: Quick-scroll FAB update + True-Append Infinite scroll for Discover YouTube tab (with bounce cooldown)
+      // v45: Smooth bottom prefetch via IntersectionObserver (rootMargin 1100px) + rAF-throttled scroll handler
+      setupDiscoverScrollObserver();
+      let homeScrollRafPending = false;
       window.addEventListener('scroll', function () {
-        updateQuickScrollFab();
-        wakeQuickScrollFab();
-        if (!isDiscoverActive()) return;
-        const pv = document.getElementById('parentView');
-        if (pv && !pv.classList.contains('hidden')) return;
-        const pm = document.getElementById('playerModal');
-        if (pm && !pm.classList.contains('hidden') && !isPlayerMinimized) return;
-        const ds = getDiscoverState(watchAudience);
-        if (ds.loading || ds.items.length === 0) return;
-        if (!ds.continuation && ds.query) return;
-        if ((ds.consecutiveEmptyAppends || 0) >= 2) return;
-        if ((Date.now() - (ds.lastAutoLoadAt || 0)) < 1500) return;
-        const nearBottom = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 420);
-        if (nearBottom) {
-          loadDiscoverFeed(true);
-        }
+        if (homeScrollRafPending) return;
+        homeScrollRafPending = true;
+        requestAnimationFrame(function () {
+          homeScrollRafPending = false;
+          updateQuickScrollFab();
+          wakeQuickScrollFab();
+          if (!discoverScrollObserver) {
+            maybeAutoLoadMoreDiscoverHome(true);
+          } else {
+            const nearBottom = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 950);
+            if (nearBottom) maybeAutoLoadMoreDiscoverHome(false);
+          }
+        });
       }, { passive: true });
 
       window.addEventListener('resize', function () {
         updateQuickScrollFab();
+        updateSidebarQuickScrollFab();
       }, { passive: true });
 
-      // v33/v37: Infinite scroll inside Player Sidebar (#psList) with cooldown to prevent rubber-band bounce flicker on iPhone 7 Plus
+      // v33/v37/v45: Sidebar quick-scroll FAB + smooth rAF infinite scroll inside Player Sidebar (#psList)
       const psListEl = document.getElementById('psList');
       if (psListEl) {
+        let psScrollRafPending = false;
         psListEl.addEventListener('scroll', function () {
-          if (isPlayerMinimized) return;
-          if (getActiveChannelFor(watchAudience) !== 'DISCOVER') return;
-          const ds = getDiscoverState(watchAudience);
-          if (ds.loading || ds.items.length === 0) return;
-          if (!ds.continuation && ds.query) return;
-          if ((ds.consecutiveEmptyAppends || 0) >= 2) return;
-          if ((Date.now() - (ds.lastAutoLoadAt || 0)) < 1500) return;
-          const nearBottom = (psListEl.scrollTop + psListEl.clientHeight) >= (psListEl.scrollHeight - 160);
-          if (nearBottom) {
-            loadDiscoverFeed(true);
-          }
+          if (psScrollRafPending) return;
+          psScrollRafPending = true;
+          requestAnimationFrame(function () {
+            psScrollRafPending = false;
+            updateSidebarQuickScrollFab();
+            wakeSidebarQuickScrollFab();
+            if (isPlayerMinimized) return;
+            if (getActiveChannelFor(watchAudience) !== 'DISCOVER') return;
+            const ds = getDiscoverState(watchAudience);
+            if (ds.loading || ds.items.length === 0) return;
+            if (!ds.continuation && ds.query) return;
+            if ((ds.consecutiveEmptyAppends || 0) >= 3) return;
+            if ((Date.now() - (ds.lastAutoLoadAt || 0)) < 350) return;
+            const nearBottom = (psListEl.scrollTop + psListEl.clientHeight) >= (psListEl.scrollHeight - 320);
+            if (nearBottom) {
+              loadDiscoverFeed(true);
+            }
+          });
         }, { passive: true });
       }
       window.addEventListener('pageshow', function (ev) {

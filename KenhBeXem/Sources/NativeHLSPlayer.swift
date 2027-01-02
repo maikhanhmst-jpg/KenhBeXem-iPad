@@ -64,6 +64,8 @@ final class NativeHLSPlayer {
     private var lastStateSent = ""
     private var resolvedMaxHeight = 0
     private var resolvedSourceLabel = ""
+    // v45 FIX (Apple QA1668): Detach playerLayer & suppress synthetic OS pause on direct screen lock
+    private var isSuspendingForBackground = false
 
     init(hostView: UIView, webView: WKWebView, onEvent: @escaping ([String: Any]) -> Void) {
         self.hostView = hostView
@@ -250,6 +252,7 @@ final class NativeHLSPlayer {
         timeControlObs = avPlayer.observe(\.timeControlStatus, options: [.new]) { [weak self] p, _ in
             DispatchQueue.main.async {
                 guard let self = self, self.sessionToken == token, self.isActive, self.hasReportedReady else { return }
+                if self.isSuspendingForBackground { return }
                 switch p.timeControlStatus {
                 case .playing:
                     self.emitState("playing", playing: true)
@@ -292,6 +295,27 @@ final class NativeHLSPlayer {
             self.stop(silent: true)
             self.onEvent(["event": "error", "videoId": videoId, "reason": "failed_to_end"])
         }
+    }
+
+    func prepareForBackgroundTransition() {
+        let block: () -> Void = { [weak self] in
+            guard let self = self, self.isActive else { return }
+            self.isSuspendingForBackground = true
+            // Detach playerLayer per Apple QA1668 so iOS does not auto-pause AVPlayer at lock-screen transition
+            self.videoHostView.playerLayer.player = nil
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
+    }
+
+    func restoreAfterForegroundReturn() {
+        let block: () -> Void = { [weak self] in
+            guard let self = self else { return }
+            self.isSuspendingForBackground = false
+            if self.isActive, let p = self.player {
+                self.videoHostView.playerLayer.player = p
+            }
+        }
+        if Thread.isMainThread { block() } else { DispatchQueue.main.async(execute: block) }
     }
 
     func pause() {
