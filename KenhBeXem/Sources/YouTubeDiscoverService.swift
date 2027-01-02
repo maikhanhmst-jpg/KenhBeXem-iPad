@@ -23,7 +23,7 @@ final class YouTubeDiscoverService {
         [
             "client": [
                 "clientName": "WEB",
-                "clientVersion": "2.20250101.00.00",
+                "clientVersion": "2.20261201.00.00",
                 "hl": "vi",
                 "gl": "VN"
             ]
@@ -700,47 +700,60 @@ final class YouTubeDiscoverService {
         return URL(string: rawUrl + sep + "cpn=" + cpn)
     }
 
-    // MARK: - v43: Native Video HLS (.m3u8) Resolver for iPhone AVPlayerLayer HD (1080p / 1440p)
+    // MARK: - v44 (Hướng 1): Native HD Video Resolver (IOS_PRODUCER + VISIONOS -> Virtual HLS v7 fMP4 / Reordered HLS)
 
-    private struct CachedHLSManifest {
+    struct ResolvedNativeVideo {
         let url: URL
         let userAgent: String
+        let sourceLabel: String
+        let maxHeight: Int
+        let bgAudioURL: URL?
+    }
+
+    private struct CachedNativeVideo {
+        let video: ResolvedNativeVideo
         let fetchedAt: Date
     }
 
     private let hlsCacheLock = NSLock()
-    private var hlsManifestCache: [String: CachedHLSManifest] = [:]
+    private var hlsManifestCache: [String: CachedNativeVideo] = [:]
 
     func invalidateHLSCache(videoId: String) {
         let trimmed = videoId.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         hlsCacheLock.lock()
-        hlsManifestCache.removeValue(forKey: trimmed)
+        hlsManifestCache = hlsManifestCache.filter { !$0.key.hasPrefix(trimmed + "|") }
         hlsCacheLock.unlock()
     }
 
-    /// Resolves a genuine signed YouTube HLS master playlist (`.m3u8`) for native AVPlayerLayer video playback.
-    /// Order: (1) 20-min memory cache -> (2) InnerTube IOS / IOS_MUSIC `hlsManifestUrl` (~250ms) ->
-    /// (3) Silent MobileHLSStreamExtractor fallback (~1.5–3s), guarded by a hard 7.5s total timeout.
-    func resolveVideoHLS(videoId: String, completion: @escaping ((url: URL, userAgent: String)?) -> Void) {
+    /// Resolves an HD video stream for native AVPlayerLayer on iPhone (iPhone 7 Plus 1080p, XS Max 1440p/1080p).
+    /// Order:
+    /// - iPhone 7 Plus (maxHeight <= 1080): IOS_PRODUCER (supports Made-for-Kids + H.264 1080p + AAC, zero PO Token) -> VISIONOS -> MobileHLSStreamExtractor
+    /// - iPhone XS Max (maxHeight > 1080): VISIONOS (up to 1440p, zero PO Token) -> IOS_PRODUCER (Made-for-Kids + 1080p H.264) -> MobileHLSStreamExtractor
+    func resolveNativeVideoStream(
+        videoId: String,
+        maxHeight: Int,
+        completion: @escaping (ResolvedNativeVideo?) -> Void
+    ) {
         let trimmed = videoId.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count == 11 else {
             completion(nil)
             return
         }
 
+        let cacheKey = "\(trimmed)|\(maxHeight)"
         hlsCacheLock.lock()
-        if let cached = hlsManifestCache[trimmed],
-           Date().timeIntervalSince(cached.fetchedAt) < 20 * 60 {
+        if let cached = hlsManifestCache[cacheKey],
+           Date().timeIntervalSince(cached.fetchedAt) < 15 * 60 {
             hlsCacheLock.unlock()
-            completion((cached.url, cached.userAgent))
+            completion(cached.video)
             return
         }
         hlsCacheLock.unlock()
 
         let finishLock = NSLock()
         var didFinish = false
-        let finish: ((url: URL, userAgent: String)?) -> Void = { [weak self] result in
+        let finish: (ResolvedNativeVideo?) -> Void = { [weak self] result in
             finishLock.lock()
             if didFinish {
                 finishLock.unlock()
@@ -751,11 +764,7 @@ final class YouTubeDiscoverService {
 
             if let self = self, let res = result {
                 self.hlsCacheLock.lock()
-                self.hlsManifestCache[trimmed] = CachedHLSManifest(
-                    url: res.url,
-                    userAgent: res.userAgent,
-                    fetchedAt: Date()
-                )
+                self.hlsManifestCache[cacheKey] = CachedNativeVideo(video: res, fetchedAt: Date())
                 if self.hlsManifestCache.count > 24 {
                     let oldest = self.hlsManifestCache.min { $0.value.fetchedAt < $1.value.fetchedAt }?.key
                     if let key = oldest { self.hlsManifestCache.removeValue(forKey: key) }
@@ -765,78 +774,96 @@ final class YouTubeDiscoverService {
             completion(result)
         }
 
-        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 7.5) {
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 9.0) {
             finish(nil)
         }
 
-        let hlsProfiles: [AudioClientProfile] = [
-            AudioClientProfile(
-                endpoint: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
-                userAgent: "com.google.ios.youtube/20.14.2 (iPhone16,2; U; CPU iOS 18_4 like Mac OS X;)",
-                headers: [
-                    "X-Youtube-Client-Name": "5",
-                    "X-Youtube-Client-Version": "20.14.2"
-                ],
-                client: [
-                    "clientName": "IOS",
-                    "clientVersion": "20.14.2",
-                    "deviceMake": "Apple",
-                    "deviceModel": "iPhone16,2",
-                    "osName": "iPhone",
-                    "osVersion": "18.4.0.22E240",
-                    "hl": "vi",
-                    "gl": "VN"
-                ],
-                thirdParty: nil
-            ),
-            AudioClientProfile(
-                endpoint: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
-                userAgent: "com.google.ios.youtubemusic/8.10.51 (iPhone16,2; U; CPU iOS 18_4 like Mac OS X;)",
-                headers: [
-                    "X-Youtube-Client-Name": "26",
-                    "X-Youtube-Client-Version": "8.10.51"
-                ],
-                client: [
-                    "clientName": "IOS_MUSIC",
-                    "clientVersion": "8.10.51",
-                    "deviceMake": "Apple",
-                    "deviceModel": "iPhone16,2",
-                    "osName": "iPhone",
-                    "osVersion": "18.4.0.22E240",
-                    "hl": "vi",
-                    "gl": "VN"
-                ],
-                thirdParty: nil
-            )
-        ]
+        let iosProducerProfile = AudioClientProfile(
+            endpoint: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+            userAgent: "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            headers: [
+                "X-Youtube-Client-Name": "92",
+                "X-Youtube-Client-Version": "0.147.945"
+            ],
+            client: [
+                "clientName": "IOS_PRODUCER",
+                "clientVersion": "0.147.945",
+                "deviceMake": "Apple",
+                "deviceModel": "iPhone16,2",
+                "osName": "iPhone",
+                "osVersion": "18.3.2.22D82",
+                "hl": "vi",
+                "gl": "VN"
+            ],
+            thirdParty: nil
+        )
 
-        tryResolveVideoHLSProfile(videoId: trimmed, profiles: hlsProfiles, index: 0) { resolved in
+        let visionOSProfile = AudioClientProfile(
+            endpoint: "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+            userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+            headers: [
+                "X-Youtube-Client-Name": "101",
+                "X-Youtube-Client-Version": "1.02"
+            ],
+            client: [
+                "clientName": "VISIONOS",
+                "clientVersion": "1.02",
+                "deviceMake": "Apple",
+                "deviceModel": "RealityDevice17,1",
+                "osName": "visionOS",
+                "osVersion": "26.5.23O471",
+                "hl": "vi",
+                "gl": "VN"
+            ],
+            thirdParty: nil
+        )
+
+        // iPhone 7 Plus (<=1080p): IOS_PRODUCER first (works on Made-for-Kids & regular videos, pure H.264+AAC).
+        // iPhone XS Max (>1080p): VISIONOS first (supports 1440p on regular videos), IOS_PRODUCER fallback for Kids.
+        let orderedProfiles: [(label: String, profile: AudioClientProfile)] = (maxHeight > 1080)
+            ? [("VISIONOS", visionOSProfile), ("IOS_PRODUCER", iosProducerProfile)]
+            : [("IOS_PRODUCER", iosProducerProfile), ("VISIONOS", visionOSProfile)]
+
+        tryResolveNativeProfile(videoId: trimmed, maxHeight: maxHeight, profiles: orderedProfiles, index: 0) { [weak self] resolved in
             if let resolved = resolved {
                 finish(resolved)
                 return
             }
-            // Fallback to silent off-screen Mobile WKWebView HLS extractor
+            // Final fallback: silent off-screen Mobile WKWebView HLS extractor (primarily for live streams)
             MobileHLSStreamExtractor.shared.extractHLS(videoId: trimmed) { url, ua in
-                finish((url, ua))
+                guard let self = self else {
+                    finish(ResolvedNativeVideo(url: url, userAgent: ua, sourceLabel: "EXTRACT-HLS", maxHeight: 0, bgAudioURL: url))
+                    return
+                }
+                self.fetchAndReorderHLS(hlsURL: url, userAgent: ua, maxHeight: maxHeight, label: "EXTRACT-HLS") { reordered in
+                    if let reordered = reordered {
+                        finish(reordered)
+                    } else {
+                        finish(ResolvedNativeVideo(url: url, userAgent: ua, sourceLabel: "EXTRACT-HLS", maxHeight: 0, bgAudioURL: url))
+                    }
+                }
             }
         }
     }
 
-    private func tryResolveVideoHLSProfile(
+    private func tryResolveNativeProfile(
         videoId: String,
-        profiles: [AudioClientProfile],
+        maxHeight: Int,
+        profiles: [(label: String, profile: AudioClientProfile)],
         index: Int,
-        completion: @escaping ((url: URL, userAgent: String)?) -> Void
+        completion: @escaping (ResolvedNativeVideo?) -> Void
     ) {
         guard index < profiles.count else {
             completion(nil)
             return
         }
-        let prof = profiles[index]
+        let entry = profiles[index]
+        let prof = entry.profile
         guard let url = URL(string: prof.endpoint) else {
-            tryResolveVideoHLSProfile(videoId: videoId, profiles: profiles, index: index + 1, completion: completion)
+            tryResolveNativeProfile(videoId: videoId, maxHeight: maxHeight, profiles: profiles, index: index + 1, completion: completion)
             return
         }
+
         var context: [String: Any] = ["client": prof.client]
         if let tp = prof.thirdParty {
             context["thirdParty"] = tp
@@ -848,13 +875,13 @@ final class YouTubeDiscoverService {
             "racyCheckOk": true
         ]
         guard let bodyData = try? JSONSerialization.data(withJSONObject: body) else {
-            tryResolveVideoHLSProfile(videoId: videoId, profiles: profiles, index: index + 1, completion: completion)
+            tryResolveNativeProfile(videoId: videoId, maxHeight: maxHeight, profiles: profiles, index: index + 1, completion: completion)
             return
         }
 
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
-        req.timeoutInterval = 4.0
+        req.timeoutInterval = 4.5
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(prof.userAgent, forHTTPHeaderField: "User-Agent")
         for (k, v) in prof.headers {
@@ -862,29 +889,346 @@ final class YouTubeDiscoverService {
         }
         req.httpBody = bodyData
 
+        let advance: () -> Void = { [weak self] in
+            self?.tryResolveNativeProfile(videoId: videoId, maxHeight: maxHeight, profiles: profiles, index: index + 1, completion: completion)
+        }
+
         let task = session.dataTask(with: req) { [weak self] data, _, error in
             guard let self = self else { return }
-            if error == nil,
-               let data = data,
-               let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-               let playability = root["playabilityStatus"] as? [String: Any],
-               (playability["status"] as? String) == "OK",
-               let streaming = root["streamingData"] as? [String: Any],
-               let hlsStr = streaming["hlsManifestUrl"] as? String,
-               hlsStr.hasPrefix("https://"),
-               let hlsUrl = URL(string: hlsStr) {
-                if let details = root["videoDetails"] as? [String: Any],
-                   let returnedId = details["videoId"] as? String,
-                   !returnedId.isEmpty,
-                   returnedId != videoId {
-                    self.tryResolveVideoHLSProfile(videoId: videoId, profiles: profiles, index: index + 1, completion: completion)
-                    return
-                }
-                completion((hlsUrl, prof.userAgent))
+            guard error == nil,
+                  let data = data,
+                  let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let playability = root["playabilityStatus"] as? [String: Any],
+                  (playability["status"] as? String) == "OK",
+                  let streaming = root["streamingData"] as? [String: Any] else {
+                advance()
                 return
             }
-            self.tryResolveVideoHLSProfile(videoId: videoId, profiles: profiles, index: index + 1, completion: completion)
+
+            if let details = root["videoDetails"] as? [String: Any],
+               let returnedId = details["videoId"] as? String,
+               !returnedId.isEmpty,
+               returnedId != videoId {
+                advance()
+                return
+            }
+
+            // Path A: Direct HLS manifest (livestreams or HLS-enabled VoD) — verify HTTP 200 & reorder highest first
+            if let hlsStr = streaming["hlsManifestUrl"] as? String,
+               hlsStr.hasPrefix("https://"),
+               let hlsUrl = URL(string: hlsStr) {
+                self.fetchAndReorderHLS(hlsURL: hlsUrl, userAgent: prof.userAgent, maxHeight: maxHeight, label: "\(entry.label)-HLS") { reordered in
+                    if let reordered = reordered {
+                        completion(reordered)
+                        return
+                    }
+                    // If HLS failed (e.g. 403), try DASH adaptiveFormats from the same response
+                    self.buildVirtualHLSFromAdaptive(
+                        streaming: streaming,
+                        userAgent: prof.userAgent,
+                        maxHeight: maxHeight,
+                        label: "\(entry.label)-fMP4"
+                    ) { virtualRes in
+                        if let virtualRes = virtualRes {
+                            completion(virtualRes)
+                        } else {
+                            advance()
+                        }
+                    }
+                }
+                return
+            }
+
+            // Path B: DASH adaptiveFormats (Video H.264/HEVC + Audio AAC) -> Virtual HLS v7 fMP4
+            self.buildVirtualHLSFromAdaptive(
+                streaming: streaming,
+                userAgent: prof.userAgent,
+                maxHeight: maxHeight,
+                label: "\(entry.label)-fMP4"
+            ) { virtualRes in
+                if let virtualRes = virtualRes {
+                    completion(virtualRes)
+                } else {
+                    advance()
+                }
+            }
         }
         task.resume()
+    }
+
+    private func fetchAndReorderHLS(
+        hlsURL: URL,
+        userAgent: String,
+        maxHeight: Int,
+        label: String,
+        completion: @escaping (ResolvedNativeVideo?) -> Void
+    ) {
+        var req = URLRequest(url: hlsURL)
+        req.timeoutInterval = 4.0
+        if !userAgent.isEmpty {
+            req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        }
+        session.dataTask(with: req) { data, resp, error in
+            guard error == nil,
+                  let http = resp as? HTTPURLResponse,
+                  (200...299).contains(http.statusCode),
+                  let data = data,
+                  let rawText = String(data: data, encoding: .utf8),
+                  let reordered = VirtualHLSBuilder.reorderMasterHLSPlaylist(rawText, sourceURL: hlsURL, maxHeight: maxHeight),
+                  reordered.maxFoundHeight >= 480 else {
+                completion(nil)
+                return
+            }
+            let sessionId = LocalWebServer.shared.registerVirtualHLS(files: ["master.m3u8": reordered.m3u8])
+            guard let masterURL = LocalWebServer.shared.virtualHLSMasterURL(sessionId: sessionId) else {
+                completion(nil)
+                return
+            }
+            completion(ResolvedNativeVideo(
+                url: masterURL,
+                userAgent: userAgent,
+                sourceLabel: label,
+                maxHeight: reordered.maxFoundHeight,
+                bgAudioURL: hlsURL
+            ))
+        }.resume()
+    }
+
+    private func extractCodec(from mimeType: String) -> String {
+        guard let r = mimeType.range(of: "codecs=\"") else { return "" }
+        let after = r.upperBound
+        guard let endQ = mimeType[after...].firstIndex(of: "\"") else { return "" }
+        return String(mimeType[after..<endQ]).trimmingCharacters(in: .whitespaces)
+    }
+
+    private func parseByteRange(_ obj: Any?) -> (Int64, Int64)? {
+        guard let dict = obj as? [String: Any] else { return nil }
+        let sVal: Int64?
+        if let s = dict["start"] as? String { sVal = Int64(s) }
+        else if let n = dict["start"] as? NSNumber { sVal = n.int64Value }
+        else { sVal = nil }
+
+        let eVal: Int64?
+        if let s = dict["end"] as? String { eVal = Int64(s) }
+        else if let n = dict["end"] as? NSNumber { eVal = n.int64Value }
+        else { eVal = nil }
+
+        guard let s = sVal, let e = eVal, s >= 0, e > s else { return nil }
+        return (s, e)
+    }
+
+    private func buildVirtualHLSFromAdaptive(
+        streaming: [String: Any],
+        userAgent: String,
+        maxHeight: Int,
+        label: String,
+        completion: @escaping (ResolvedNativeVideo?) -> Void
+    ) {
+        guard let adaptive = streaming["adaptiveFormats"] as? [[String: Any]] else {
+            completion(nil)
+            return
+        }
+
+        // 1) Pick best AAC audio/mp4 track with initRange + indexRange
+        var bestAudio: VirtualHLSBuilder.AdaptiveTrack?
+        var bestAudioScore = -1
+        for fmt in adaptive {
+            guard let rawUrl = fmt["url"] as? String,
+                  rawUrl.hasPrefix("https://"),
+                  !rawUrl.contains("ump=1"),
+                  !rawUrl.contains("sabr=1"),
+                  let initR = parseByteRange(fmt["initRange"]),
+                  let idxR = parseByteRange(fmt["indexRange"]) else { continue }
+            let mime = (fmt["mimeType"] as? String) ?? ""
+            guard mime.lowercased().hasPrefix("audio/mp4") else { continue }
+            let codec = extractCodec(from: mime)
+            var score = 100
+            if let track = fmt["audioTrack"] as? [String: Any] {
+                if (track["audioIsDefault"] as? Bool) == true { score += 50 }
+                else if ((track["displayName"] as? String) ?? "").lowercased().contains("original") { score += 35 }
+                else { score -= 40 }
+            } else {
+                score += 50
+            }
+            let itag = (fmt["itag"] as? NSNumber)?.intValue ?? 0
+            if itag == 140 { score += 30 }
+            let br = (fmt["bitrate"] as? NSNumber)?.intValue ?? 128_000
+            let avgBr = (fmt["averageBitrate"] as? NSNumber)?.intValue ?? br
+            score += min(20, br / 8000)
+
+            if score > bestAudioScore, let decorated = decorateStreamURLWithCPN(rawUrl)?.absoluteString {
+                bestAudioScore = score
+                bestAudio = VirtualHLSBuilder.AdaptiveTrack(
+                    url: decorated,
+                    codec: codec.isEmpty ? "mp4a.40.2" : codec,
+                    width: 0,
+                    height: 0,
+                    fps: 0,
+                    bitrate: br,
+                    avgBitrate: avgBr,
+                    initStart: initR.0,
+                    initEnd: initR.1,
+                    indexStart: idxR.0,
+                    indexEnd: idxR.1
+                )
+            }
+        }
+
+        guard let audioTrack = bestAudio else {
+            completion(nil)
+            return
+        }
+
+        // 2) Pick H.264 (and HEVC on >1080p devices) video/mp4 tracks up to maxHeight, grouped by height
+        var bestByHeight: [Int: (score: Int, track: VirtualHLSBuilder.AdaptiveTrack)] = [:]
+        for fmt in adaptive {
+            guard let rawUrl = fmt["url"] as? String,
+                  rawUrl.hasPrefix("https://"),
+                  !rawUrl.contains("ump=1"),
+                  !rawUrl.contains("sabr=1"),
+                  let initR = parseByteRange(fmt["initRange"]),
+                  let idxR = parseByteRange(fmt["indexRange"]) else { continue }
+            let mime = (fmt["mimeType"] as? String) ?? ""
+            guard mime.lowercased().hasPrefix("video/mp4") else { continue }
+            let codec = extractCodec(from: mime)
+            let lowCodec = codec.lowercased()
+            let isH264 = lowCodec.hasPrefix("avc1")
+            let isHEVC = lowCodec.hasPrefix("hvc1") || lowCodec.hasPrefix("hev1")
+            // iPhone 7 Plus (A10, <=1080p): strictly H.264 hardware decode; XS Max (>1080p): allow H.264 or HEVC, never AV1
+            guard isH264 || (maxHeight > 1080 && isHEVC) else { continue }
+
+            let h = (fmt["height"] as? NSNumber)?.intValue ?? 0
+            let w = (fmt["width"] as? NSNumber)?.intValue ?? 0
+            guard h >= 480, h <= maxHeight, w > 0 else { continue }
+
+            let fps = (fmt["fps"] as? NSNumber)?.doubleValue ?? 30.0
+            let br = (fmt["bitrate"] as? NSNumber)?.intValue ?? 1_500_000
+            let avgBr = (fmt["averageBitrate"] as? NSNumber)?.intValue ?? br
+
+            var score = isH264 ? 200 : 120
+            if fps >= 50 && h <= 1080 { score += 15 }
+            score += min(40, br / 250_000)
+
+            if let existing = bestByHeight[h], existing.score >= score {
+                continue
+            }
+            if let decorated = decorateStreamURLWithCPN(rawUrl)?.absoluteString {
+                bestByHeight[h] = (score, VirtualHLSBuilder.AdaptiveTrack(
+                    url: decorated,
+                    codec: codec,
+                    width: w,
+                    height: h,
+                    fps: fps,
+                    bitrate: br,
+                    avgBitrate: avgBr,
+                    initStart: initR.0,
+                    initEnd: initR.1,
+                    indexStart: idxR.0,
+                    indexEnd: idxR.1
+                ))
+            }
+        }
+
+        // Keep top 3 rungs descending (e.g., 1080p, 720p, 480p), requiring at least 720p or 480p > 360p
+        let sortedVideos = bestByHeight.values
+            .map(\.track)
+            .sorted { $0.height > $1.height }
+        guard let topVideo = sortedVideos.first, topVideo.height >= 480 else {
+            completion(nil)
+            return
+        }
+        let chosenVideos = Array(sortedVideos.prefix(3))
+
+        // 3) Fetch sidx index ranges (~2 KB each) for audio + chosen video rungs IN PARALLEL
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var audioSegments: [VirtualHLSBuilder.SegmentRange]?
+        var videoSegmentsByIndex: [Int: [VirtualHLSBuilder.SegmentRange]] = [:]
+
+        func fetchSidxFor(track: VirtualHLSBuilder.AdaptiveTrack, done: @escaping ([VirtualHLSBuilder.SegmentRange]?) -> Void) {
+            let sidxStr = VirtualHLSBuilder.appendRangeParam(track.url, start: track.indexStart, end: track.indexEnd)
+            guard let sidxURL = URL(string: sidxStr) else { done(nil); return }
+            var req = URLRequest(url: sidxURL)
+            req.timeoutInterval = 4.0
+            if !userAgent.isEmpty {
+                req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+            }
+            session.dataTask(with: req) { data, resp, error in
+                guard error == nil,
+                      let http = resp as? HTTPURLResponse,
+                      (200...299).contains(http.statusCode),
+                      let data = data else {
+                    done(nil)
+                    return
+                }
+                let segs = VirtualHLSBuilder.parseSidx(data: data, indexEnd: track.indexEnd)
+                done(segs.isEmpty ? nil : segs)
+            }.resume()
+        }
+
+        group.enter()
+        fetchSidxFor(track: audioTrack) { segs in
+            lock.lock()
+            audioSegments = segs
+            lock.unlock()
+            group.leave()
+        }
+
+        for (idx, vt) in chosenVideos.enumerated() {
+            group.enter()
+            fetchSidxFor(track: vt) { segs in
+                if let segs = segs {
+                    lock.lock()
+                    videoSegmentsByIndex[idx] = segs
+                    lock.unlock()
+                }
+                group.leave()
+            }
+        }
+
+        group.notify(queue: DispatchQueue.global(qos: .userInitiated)) {
+            guard let aSegs = audioSegments else {
+                completion(nil)
+                return
+            }
+
+            var files: [String: String] = [:]
+            files["audio.m3u8"] = VirtualHLSBuilder.buildMediaPlaylist(track: audioTrack, segments: aSegs)
+
+            var readyVariants: [(fileName: String, track: VirtualHLSBuilder.AdaptiveTrack)] = []
+            for (idx, vt) in chosenVideos.enumerated() {
+                if let vSegs = videoSegmentsByIndex[idx] {
+                    let fname = "v\(idx).m3u8"
+                    files[fname] = VirtualHLSBuilder.buildMediaPlaylist(track: vt, segments: vSegs)
+                    readyVariants.append((fileName: fname, track: vt))
+                }
+            }
+            guard let highestReady = readyVariants.first else {
+                completion(nil)
+                return
+            }
+
+            let sessionId = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+            let baseStr = LocalWebServer.shared.ipBaseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            files["master.m3u8"] = VirtualHLSBuilder.buildMasterPlaylist(
+                baseURL: baseStr,
+                sessionId: sessionId,
+                videoTracks: readyVariants,
+                audioTrack: audioTrack
+            )
+
+            LocalWebServer.shared.registerVirtualHLS(sessionId: sessionId, files: files)
+            guard let masterURL = LocalWebServer.shared.virtualHLSMasterURL(sessionId: sessionId) else {
+                completion(nil)
+                return
+            }
+            completion(ResolvedNativeVideo(
+                url: masterURL,
+                userAgent: userAgent,
+                sourceLabel: label,
+                maxHeight: highestReady.track.height,
+                bgAudioURL: URL(string: audioTrack.url)
+            ))
+        }
     }
 }

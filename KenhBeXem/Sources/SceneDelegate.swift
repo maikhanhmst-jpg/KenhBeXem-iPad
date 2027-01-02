@@ -31,7 +31,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {
-        LocalWebServer.shared.ensureRunning()
+        LocalWebServer.shared.rebindAfterBackground()
         rootWebVC?.handleWillEnterForeground()
     }
 

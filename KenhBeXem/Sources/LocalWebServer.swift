@@ -18,6 +18,10 @@ final class LocalWebServer {
     private var tvHtmlData: Data = Data()
     private var readyCallbacks: [(URL) -> Void] = []
     private var waitingFallbackWorkItem: DispatchWorkItem?
+    // v44 (Hướng 1): Lightweight in-memory Virtual HLS v7 fMP4 playlist registry (text only, zero video proxying)
+    private let virtualHLSLock = NSLock()
+    private var virtualHLSSessions: [String: [String: String]] = [:]
+    private var virtualHLSOrder: [String] = []
 
     /// Use `localhost` (not raw IP `127.0.0.1`) so YouTube embeds accept the Referer header and avoid Error 150.
     var baseURL: URL {
@@ -34,6 +38,34 @@ final class LocalWebServer {
 
     var bundledIndexHTMLString: String {
         String(data: htmlData, encoding: .utf8) ?? ""
+    }
+
+    @discardableResult
+    func registerVirtualHLS(sessionId: String? = nil, files: [String: String]) -> String {
+        let sid = (sessionId?.isEmpty == false)
+            ? sessionId!
+            : UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        virtualHLSLock.lock()
+        virtualHLSSessions[sid] = files
+        virtualHLSOrder.removeAll { $0 == sid }
+        virtualHLSOrder.append(sid)
+        while virtualHLSOrder.count > 12 {
+            let old = virtualHLSOrder.removeFirst()
+            virtualHLSSessions.removeValue(forKey: old)
+        }
+        virtualHLSLock.unlock()
+        return sid
+    }
+
+    func virtualHLSMasterURL(sessionId: String) -> URL? {
+        URL(string: "http://127.0.0.1:\(currentPort)/hls/\(sessionId)/master.m3u8")
+    }
+
+    private func lookupVirtualHLS(sessionId: String, fileName: String) -> Data? {
+        virtualHLSLock.lock()
+        let text = virtualHLSSessions[sessionId]?[fileName]
+        virtualHLSLock.unlock()
+        return text.map { Data($0.utf8) }
     }
 
     private init() {
@@ -82,13 +114,29 @@ final class LocalWebServer {
         queue.async { [weak self] in
             guard let self = self else { return }
             if self.listener == nil || !self.isReady {
+                let idx = self.preferredPorts.firstIndex(of: self.currentPort) ?? 0
                 self.waitingFallbackWorkItem?.cancel()
                 self.waitingFallbackWorkItem = nil
                 self.listener?.cancel()
                 self.listener = nil
                 self.isReady = false
-                self.startListening(portIndex: 0, loopbackOnly: true)
+                self.startListening(portIndex: idx, loopbackOnly: true)
             }
+        }
+    }
+
+    /// v44 FIX: iOS 15-16 silently reclaims NWListener sockets during prolonged background/overnight sleep
+    /// without always marking `isReady = false`. Re-bind cleanly on the exact same `currentPort` on foreground return.
+    func rebindAfterBackground() {
+        queue.async { [weak self] in
+            guard let self = self else { return }
+            let idx = self.preferredPorts.firstIndex(of: self.currentPort) ?? 0
+            self.waitingFallbackWorkItem?.cancel()
+            self.waitingFallbackWorkItem = nil
+            self.listener?.cancel()
+            self.listener = nil
+            self.isReady = false
+            self.startListening(portIndex: idx, loopbackOnly: true)
         }
     }
 
@@ -294,6 +342,28 @@ final class LocalWebServer {
             var buf = Data(header.utf8)
             if method != "HEAD" { buf.append(body) }
             connection.send(content: buf, completion: .contentProcessed { _ in connection.cancel() })
+            return
+        }
+
+        if path.hasPrefix("/hls/") && (method == "GET" || method == "HEAD") {
+            let comps = path.dropFirst("/hls/".count).split(separator: "/")
+            if comps.count == 2 {
+                let sid = String(comps[0])
+                let fname = String(comps[1])
+                if let m3u8Data = lookupVirtualHLS(sessionId: sid, fileName: fname) {
+                    let header =
+                        "HTTP/1.1 200 OK\r\n" +
+                        "Content-Type: application/vnd.apple.mpegurl; charset=utf-8\r\n" +
+                        "Content-Length: \(m3u8Data.count)\r\n" +
+                        "Cache-Control: no-store\r\n" +
+                        "Connection: close\r\n\r\n"
+                    var buf = Data(header.utf8)
+                    if method != "HEAD" { buf.append(m3u8Data) }
+                    connection.send(content: buf, completion: .contentProcessed { _ in connection.cancel() })
+                    return
+                }
+            }
+            sendSimple(connection: connection, status: "404 Not Found", contentType: "text/plain", body: Data("Not Found".utf8))
             return
         }
 

@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v43.ipa
+          rm -rf Payload KenhBeXem-v44.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v43.ipa Payload
-          ls -lh KenhBeXem-v43.ipa
+          zip -qry KenhBeXem-v44.ipa Payload
+          ls -lh KenhBeXem-v44.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v43-IPA
-          path: KenhBeXem-v43.ipa
+          name: KenhBeXem-v44-IPA
+          path: KenhBeXem-v44.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v43-latest"
+          TAG="v44-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v43.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v44.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v43.ipa \
-              --title "Kênh Bé Xem v43 (iPad / iPhone XS Max / iPhone 7 Plus)" \
-              --notes "Bản v43 (Phương án 2 — Tự động đẩy MAX độ phân giải theo từng thiết bị cho cả 3 máy, không có nút chọn thủ công): (1) iPhone 7 Plus & iPhone XS Max: Trình phát Native AVPlayerLayer HLS (.m3u8 gốc qua AVURLAsset kèm User-Agent chuẩn, vượt giới hạn không có MSE của WKWebView iOS 15–16) đạt tối đa 1080p trên iPhone 7 Plus và 1440p/1080p trên iPhone XS Max, hỗ trợ toàn màn hình (dọc/ngang) + Mini Player + tự động lùi mượt về YouTube IFrame nếu video không có HLS; (2) iPad Pro 11\" & HDMI Tivi: Ép WKWebView chế độ Desktop MSE và tự động đẩy trần độ phân giải lên 1440p (2K) trên iPad Pro và 2160p (4K) trên Tivi HDMI kèm cơ chế tự hạ mượt khi Wi-Fi yếu (không bao giờ ghi khóa thấp vào localStorage); (3) Giữ nguyên toàn bộ ổn định của v42: Volume HUD hệ thống + đồng bộ 3 lớp nút cứng, Timer sát mép 0px trên iPhone 7 Plus, phát nền khóa màn hình mượt và HUD 1 hàng gọn trên iPad ngang."
+            gh release create "$TAG" KenhBeXem-v44.ipa \
+              --title "Kênh Bé Xem v44 (iPad / iPhone XS Max / iPhone 7 Plus)" \
+              --notes "Bản v44 (Gộp 2 nâng cấp lớn): (1) Khắc phục triệt để 360p trên iPhone 7 Plus & XS Max theo Hướng 1 — dùng 2 client InnerTube không cần PO Token là IOS_PRODUCER (chạy tốt cả video thiếu nhi Kênh Của Bé, chuẩn H.264 + AAC phần cứng A10) và VISIONOS (hỗ trợ 1440p trên XS Max), ghép DASH tách rời thành Playlist HLS v7 fMP4 ảo (VirtualHLSBuilder đọc 2KB atom sidx, không proxy video) phát bằng 1 AVPlayer duy nhất đồng bộ hình-tiếng 100%, kèm nhãn độ phân giải thực tế gọn ở góc tiêu đề HUD; (2) Sửa triệt để lỗi 'Load failed' khi làm mới Đề xuất (trang chủ + player) và lỗi tìm kiếm không ra kết quả sau khi ngủ nền/qua đêm — chuyển hẳn Đề xuất/Tìm kiếm/Metadata sang IPC trực tiếp qua nativeBridge (không phụ thuộc cổng localhost), cho phép tìm kiếm mới ghi đè ngay yêu cầu cũ, cập nhật YouTube clientVersion mới và tự re-bind LocalWebServer đúng cổng khi mở lại app; (3) Giữ nguyên iPad Pro Desktop MSE 1440p (2K), HDMI TV 2160p (4K), Volume HUD 3 lớp, Timer sát mép 0px iPhone 7 Plus và phát nền khóa màn hình."
           fi

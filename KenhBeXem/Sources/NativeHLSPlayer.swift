@@ -62,6 +62,8 @@ final class NativeHLSPlayer {
     private var isExternallyHidden = false
     private var hasReportedReady = false
     private var lastStateSent = ""
+    private var resolvedMaxHeight = 0
+    private var resolvedSourceLabel = ""
 
     init(hostView: UIView, webView: WKWebView, onEvent: @escaping ([String: Any]) -> Void) {
         self.hostView = hostView
@@ -119,6 +121,8 @@ final class NativeHLSPlayer {
             self.isExternallyHidden = false
             self.hasReportedReady = false
             self.lastStateSent = ""
+            self.resolvedMaxHeight = 0
+            self.resolvedSourceLabel = ""
             if let rect = frame, rect.width >= 8, rect.height >= 8 {
                 self.lastFrame = rect
             }
@@ -127,21 +131,27 @@ final class NativeHLSPlayer {
             self.applyLayout()
             self.onEvent(["event": "loading", "videoId": trimmed])
 
-            YouTubeDiscoverService.shared.resolveVideoHLS(videoId: trimmed) { [weak self] resolved in
+            let maxH = Int(Self.deviceMaxResolution().height)
+            YouTubeDiscoverService.shared.resolveNativeVideoStream(videoId: trimmed, maxHeight: maxH) { [weak self] resolved in
                 DispatchQueue.main.async {
                     guard let self = self, self.sessionToken == token, self.isActive else { return }
                     guard let resolved = resolved else {
                         self.stop(silent: true)
-                        self.onEvent(["event": "error", "videoId": trimmed, "reason": "hls_resolve_failed"])
+                        self.onEvent(["event": "error", "videoId": trimmed, "reason": "native_hd_resolve_failed"])
                         return
                     }
-                    BackgroundAudioManager.shared.recordCapturedStream(
-                        videoId: trimmed,
-                        urlString: resolved.url.absoluteString,
-                        kind: "hls",
-                        userAgent: resolved.userAgent,
-                        fromVideoElement: false
-                    )
+                    self.resolvedMaxHeight = resolved.maxHeight
+                    self.resolvedSourceLabel = resolved.sourceLabel
+                    if let bgUrl = resolved.bgAudioURL {
+                        let bgKind = bgUrl.absoluteString.contains(".m3u8") ? "hls" : "audio_mp4"
+                        BackgroundAudioManager.shared.recordCapturedStream(
+                            videoId: trimmed,
+                            urlString: bgUrl.absoluteString,
+                            kind: bgKind,
+                            userAgent: resolved.userAgent,
+                            fromVideoElement: false
+                        )
+                    }
                     self.startAVPlayer(videoId: trimmed, url: resolved.url, userAgent: resolved.userAgent, token: token)
                 }
             }
@@ -461,9 +471,13 @@ final class NativeHLSPlayer {
     }
 
     private func currentVideoHeight() -> Int {
-        guard let item = currentItem else { return 0 }
-        let h = item.presentationSize.height
-        return (h.isFinite && h > 0) ? Int(round(h)) : 0
+        if let item = currentItem {
+            let h = item.presentationSize.height
+            if h.isFinite && h > 0 {
+                return Int(round(h))
+            }
+        }
+        return resolvedMaxHeight
     }
 
     private func emitState(_ state: String, playing: Bool) {
@@ -479,7 +493,8 @@ final class NativeHLSPlayer {
             "cur": safeCurrentTime(),
             "dur": safeDuration(of: currentItem),
             "playing": playing,
-            "height": currentVideoHeight()
+            "height": currentVideoHeight(),
+            "source": resolvedSourceLabel
         ]
         if let st = state {
             payload["state"] = st

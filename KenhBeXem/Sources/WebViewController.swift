@@ -189,7 +189,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             source: """
             window.__KENH_BE_XEM_NATIVE__ = true;
             window.__KENH_BE_XEM_IS_IPAD__ = \(isPadFlag);
-            window.__KENH_BE_XEM_APP_VERSION__ = '43';
+            window.__KENH_BE_XEM_APP_VERSION__ = '44';
             window.__KENH_BE_XEM_LAUNCH_ID__ = '\(Self.processLaunchId)';
             """,
             injectionTime: .atDocumentStart,
@@ -571,12 +571,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
         switch action {
         case "exportBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v43-backup.json"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v44-backup.json"
             let content = (body["content"] as? String) ?? "{}"
             exportBackupFile(filename: filename, content: content)
 
         case "exportFullZipBackup":
-            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v43-full-backup.zip"
+            let filename = (body["filename"] as? String) ?? "kenh-be-xem-v44-full-backup.zip"
             let backupJson = (body["backupJson"] as? String) ?? "{}"
             let mediaKeys = (body["mediaKeys"] as? [String]) ?? []
             exportFullZipBackup(filename: filename, backupJson: backupJson, mediaKeys: mediaKeys)
@@ -664,6 +664,40 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "nativeHLSHidden":
             let hidden = (body["hidden"] as? Bool) ?? false
             nativeHLSPlayer?.setExternallyHidden(hidden)
+
+        case "ytDiscover":
+            let cbId = (body["callbackId"] as? String) ?? ""
+            let seeds = (body["seeds"] as? [String]) ?? []
+            let token = body["token"] as? String
+            let mode = body["mode"] as? String
+            let audience = (body["audience"] as? String) ?? "kid"
+            YouTubeDiscoverService.shared.discover(seeds: seeds, token: token, mode: mode, audience: audience) { [weak self] result in
+                self?.dispatchJS(functionName: "__onNativeYTResponse", payload: [
+                    "callbackId": cbId,
+                    "data": result
+                ])
+            }
+
+        case "ytSearch":
+            let cbId = (body["callbackId"] as? String) ?? ""
+            let query = (body["query"] as? String) ?? ""
+            let token = body["token"] as? String
+            YouTubeDiscoverService.shared.search(query: query, token: token) { [weak self] result in
+                self?.dispatchJS(functionName: "__onNativeYTResponse", payload: [
+                    "callbackId": cbId,
+                    "data": result
+                ])
+            }
+
+        case "ytMeta":
+            let cbId = (body["callbackId"] as? String) ?? ""
+            let ids = (body["ids"] as? [String]) ?? []
+            YouTubeDiscoverService.shared.fetchVideoMetadata(videoIds: ids) { [weak self] items in
+                self?.dispatchJS(functionName: "__onNativeYTResponse", payload: [
+                    "callbackId": cbId,
+                    "data": ["ok": true, "items": items]
+                ])
+            }
 
         case "tvCommand":
             if let payload = body["payload"] as? [String: Any] {

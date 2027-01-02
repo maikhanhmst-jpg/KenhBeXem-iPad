@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <!-- Khóa zoom toàn trang trên cả iOS & Android, giữ cỡ chữ 16px cho input -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kênh Bé Xem (v43)</title>
+  <title>Kênh Bé Xem (v44)</title>
 
   <!-- iOS & Mobile Standalone Web App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1187,6 +1187,26 @@
       text-overflow: ellipsis;
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
       pointer-events: none;
+    }
+
+    .hud-res-badge {
+      flex-shrink: 0;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #E2E8F0;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .hud-res-badge.is-hd {
+      color: #A7F3D0;
+      background: rgba(6, 95, 70, 0.78);
+      border-color: rgba(52, 211, 153, 0.55);
     }
 
     /* Bottom HUD (chỉ ẩn bằng opacity, giữ cố định sát đáy sân khấu video với vùng đệm an toàn cho thanh công cụ Cốc Cốc iOS 16) */
@@ -3195,7 +3215,7 @@
       <div class="kid-header-inner">
         <div class="brand">
           <div id="brandIcon" class="brand-icon">📺</div>
-          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v43</span></h1>
+          <h1 id="brandTitleText" class="brand-title">Kênh Của Bé <span class="v-badge">v44</span></h1>
         </div>
         <div class="header-actions">
           <div id="kidTimerBadge" class="timer-badge">⏰ 30:00</div>
@@ -3318,6 +3338,7 @@
         <button id="hudMinimizeBtn" type="button" class="hud-close-btn hud-minimize-btn" onclick="minimizePlayer()" aria-label="Thu nhỏ thành Mini Player" title="Thu nhỏ">⌄</button>
         <button type="button" class="hud-close-btn" onclick="closePlayer()" aria-label="Đóng trình phát" title="Đóng">✕</button>
         <div id="hudVideoTitle">Đang phát video</div>
+        <span id="hudResBadge" class="hud-res-badge hidden" aria-hidden="true"></span>
         <button id="hudSaveDiscoverBtn" type="button" class="hud-save-discover-btn hidden" onclick="openDiscoverAddFromPlayer()">➕ Lưu</button>
         <button id="psToggleBtn" type="button" class="hud-close-btn ps-toggle-btn" onclick="togglePlayerSidebar()" aria-label="Ẩn hoặc hiện danh sách video" title="Danh sách video">☰</button>
       </div>
@@ -3405,7 +3426,7 @@
       <div class="parent-header">
         <div>
           <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
-          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v43 • Lưu cục bộ trên thiết bị</p>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v44 • Lưu cục bộ trên thiết bị</p>
         </div>
         <div class="parent-header-actions">
           <button id="btnReturnParentHome" type="button" class="btn btn-return-home btn-return-parent" onclick="openParentWatchFromManage()"><svg class="return-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>Xem Kênh Bố Mẹ</span></button>
@@ -3956,9 +3977,10 @@
 
   <script>
     // ==================== CONSTANTS & STORAGE ====================
-    const STORAGE_KEY = 'kenh_be_xem_state_v43';
+    const STORAGE_KEY = 'kenh_be_xem_state_v44';
     const LAST_LAUNCH_ID_KEY = 'kenh_be_xem_last_launch_id';
     const LEGACY_KEYS = [
+      'kenh_be_xem_state_v43',
       'kenh_be_xem_state_v42',
       'kenh_be_xem_state_v41',
       'kenh_be_xem_state_v40',
@@ -4517,18 +4539,22 @@
       try {
         for (let i = 0; i < needIds.length; i += 8) {
           const batch = needIds.slice(i, i + 8);
-          let res;
+          let data = null;
           try {
-            res = await fetch('/api/yt/meta', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ ids: batch })
-            });
+            if (isNativeApp()) {
+              data = await callNativeYT('ytMeta', { ids: batch });
+            } else {
+              const res = await fetch('/api/yt/meta', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids: batch })
+              });
+              if (!res || !res.ok) break;
+              data = await res.json();
+            }
           } catch (e) {
             break;
           }
-          if (!res || !res.ok) break;
-          const data = await res.json();
           if (!data || !data.ok || !data.items) continue;
           const itemsMap = data.items;
           let batchChanged = false;
@@ -5400,8 +5426,8 @@
       if (brandIcon) brandIcon.textContent = isParent ? '🎬' : '📺';
       if (brandTitle) {
         brandTitle.innerHTML = isParent
-          ? 'Kênh Bố Mẹ <span class="v-badge">v43</span>'
-          : 'Kênh Của Bé <span class="v-badge">v43</span>';
+          ? 'Kênh Bố Mẹ <span class="v-badge">v44</span>'
+          : 'Kênh Của Bé <span class="v-badge">v44</span>';
       }
       if (timerBadge) timerBadge.classList.toggle('hidden', isParent);
       if (parentEntryBtn) parentEntryBtn.classList.toggle('hidden', isParent);
@@ -5786,6 +5812,42 @@
       saveState();
     }
 
+    const nativeYtCallbacks = {};
+    let nativeYtSeq = 0;
+
+    window.__onNativeYTResponse = function (payload) {
+      if (!payload || typeof payload !== 'object') return;
+      const cbId = String(payload.callbackId || '');
+      const entry = nativeYtCallbacks[cbId];
+      if (!entry) return;
+      delete nativeYtCallbacks[cbId];
+      clearTimeout(entry.timer);
+      entry.resolve(payload.data || { ok: false, items: [], error: 'Không nhận được dữ liệu từ YouTube.' });
+    };
+
+    function callNativeYT(action, params) {
+      return new Promise(function (resolve, reject) {
+        if (!isNativeApp()) {
+          reject(new Error('Not native'));
+          return;
+        }
+        const cbId = 'yt_' + (++nativeYtSeq) + '_' + Date.now();
+        const timer = setTimeout(function () {
+          if (nativeYtCallbacks[cbId]) {
+            delete nativeYtCallbacks[cbId];
+            reject(new Error('Kết nối YouTube quá thời gian chờ. Vui lòng kiểm tra Wi-Fi và thử lại.'));
+          }
+        }, 16000);
+        nativeYtCallbacks[cbId] = { resolve: resolve, reject: reject, timer: timer };
+        const msg = Object.assign({ action: action, callbackId: cbId }, params || {});
+        if (!postNativeMessage(msg)) {
+          clearTimeout(timer);
+          delete nativeYtCallbacks[cbId];
+          reject(new Error('Không gọi được cầu nối gốc nativeBridge.'));
+        }
+      });
+    }
+
     function pickDiscoverSeeds(audience, offset) {
       const store = getStore(audience);
       const ytVideos = store.videos.filter(function (v) { return v && v.type === 'video' && v.ytId && /^[a-zA-Z0-9_-]{11}$/.test(v.ytId); });
@@ -5798,8 +5860,10 @@
     async function loadDiscoverFeed(append) {
       const aud = watchAudience;
       const ds = getDiscoverState(aud);
-      if (ds.loading) return;
       const isAppend = Boolean(append);
+      if (isAppend && ds.loading) return;
+      const mySeq = (ds.requestSeq || 0) + 1;
+      ds.requestSeq = mySeq;
       ds.loading = true;
       ds.loadingRefresh = !isAppend;
       ds.loadingMore = isAppend;
@@ -5819,9 +5883,11 @@
       let mapped = [];
       try {
         let endpoint = '/api/yt/discover';
+        let nativeAction = 'ytDiscover';
         let body = { audience: aud };
         if (ds.query) {
           endpoint = '/api/yt/search';
+          nativeAction = 'ytSearch';
           body = isAppend && ds.continuation ? { query: ds.query, token: ds.continuation } : { query: ds.query };
         } else if (isAppend && ds.continuation) {
           body = { audience: aud, token: ds.continuation, mode: ds.mode || 'next' };
@@ -5835,13 +5901,20 @@
           body = { audience: aud, seeds: seeds };
         }
 
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        });
-        if (!res.ok) throw new Error('Không kết nối được dịch vụ đề xuất YouTube.');
-        const data = await res.json();
+        let data = null;
+        if (isNativeApp()) {
+          // v44 FIX: Direct in-process WKScriptMessageHandler IPC (immune to LocalWebServer socket sleep / Load failed!)
+          data = await callNativeYT(nativeAction, body);
+        } else {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+          if (!res.ok) throw new Error('Không kết nối được dịch vụ đề xuất YouTube.');
+          data = await res.json();
+        }
+        if (ds.requestSeq !== mySeq) return;
         if (!data || !data.ok) throw new Error((data && data.error) || 'Không tải được video từ YouTube.');
 
         const rawItems = Array.isArray(data.items) ? data.items : [];
@@ -5883,8 +5956,10 @@
         ds.mode = data.mode || ds.mode || 'next';
         ds.continuation = data.continuation || '';
       } catch (err) {
+        if (ds.requestSeq !== mySeq) return;
         ds.error = (err && err.message) ? err.message : 'Không tải được đề xuất YouTube (kiểm tra Wi-Fi).';
       } finally {
+        if (ds.requestSeq !== mySeq) return;
         ds.loading = false;
         ds.loadingRefresh = false;
         ds.loadingMore = false;
@@ -5932,7 +6007,6 @@
 
     function refreshDiscoverFeed(fromPlayer) {
       const ds = getDiscoverState(watchAudience);
-      if (ds.loading) return;
       ds.continuation = '';
       if (fromPlayer) {
         // Clear keyword search when refreshing fresh Discover recommendations from Player
@@ -6965,11 +7039,57 @@
       } catch (e) {}
     }
 
+    function formatHeightBadge(height, prefix) {
+      const h = Math.round(Number(height) || 0);
+      if (h >= 2160) return (prefix ? prefix + ' ' : '') + '4K';
+      if (h >= 1440) return (prefix ? prefix + ' ' : '') + '2K 1440p';
+      if (h >= 1080) return (prefix ? prefix + ' ' : '') + 'HD 1080p';
+      if (h >= 720) return (prefix ? prefix + ' ' : '') + 'HD 720p';
+      if (h >= 480) return (prefix ? prefix + ' ' : '') + '480p';
+      if (h > 0) return (prefix ? prefix + ' ' : '') + h + 'p';
+      return '';
+    }
+
+    function updateHudResBadge(label, isHd) {
+      const el = document.getElementById('hudResBadge');
+      if (!el) return;
+      if (!label) {
+        el.textContent = '';
+        el.classList.add('hidden');
+        el.classList.remove('is-hd');
+        return;
+      }
+      el.textContent = label;
+      el.classList.toggle('is-hd', Boolean(isHd));
+      el.classList.remove('hidden');
+    }
+
+    function refreshIframeResBadge() {
+      if (isCurrentNativeHls() || isExternalDisplayConnected) return;
+      if (isCurrentLocal()) {
+        const v = document.getElementById('localVideoEl');
+        const h = (v && v.videoHeight) ? v.videoHeight : 0;
+        if (h > 0) updateHudResBadge(formatHeightBadge(h, 'Offline'), h >= 720);
+        return;
+      }
+      if (!ytPlayer || typeof ytPlayer.getPlaybackQuality !== 'function') return;
+      try {
+        const q = String(ytPlayer.getPlaybackQuality() || '');
+        const map = { highres: '4K+', hd2160: '4K', hd1440: '2K 1440p', hd1080: 'HD 1080p', hd720: 'HD 720p', large: '480p', medium: '360p', small: '240p', tiny: '144p' };
+        const label = map[q] || '';
+        if (label) {
+          const isHd = (q === 'highres' || q === 'hd2160' || q === 'hd1440' || q === 'hd1080' || q === 'hd720');
+          updateHudResBadge(label, isHd);
+        }
+      } catch (e) {}
+    }
+
     function fallbackFromNativeHLSToIframe(startSec, startPaused) {
       const item = currentPlayingItem;
       const failedYtId = nativeHlsVideoId || (item && item.ytId) || '';
       if (failedYtId) nativeHlsFailedIds[failedYtId] = true;
       stopNativeHLSPlayer();
+      updateHudResBadge('', false);
       if (!item || item.type === 'local' || isExternalDisplayConnected) return;
       const modal = document.getElementById('playerModal');
       if (!modal || modal.classList.contains('hidden')) return;
@@ -6998,6 +7118,14 @@
       if (ev.videoId && nativeHlsVideoId && ev.videoId !== nativeHlsVideoId) return;
       if (typeof ev.cur === 'number' && isFinite(ev.cur)) nativeHlsCur = Math.max(0, ev.cur);
       if (typeof ev.dur === 'number' && isFinite(ev.dur) && ev.dur > 0) nativeHlsDur = ev.dur;
+
+      if (ev.event === 'loading') {
+        updateHudResBadge('HD…', true);
+        return;
+      }
+      if (typeof ev.height === 'number' && isFinite(ev.height) && ev.height > 0) {
+        updateHudResBadge(formatHeightBadge(ev.height, ''), ev.height >= 720);
+      }
 
       if (ev.event === 'ready') {
         hidePlayerError();
@@ -8412,6 +8540,7 @@
       if (isPlayerCurrentlyPlaying()) {
         wtStartOrTick(false);
       }
+      refreshIframeResBadge();
       pushNativeNowPlaying(isPlayerCurrentlyPlaying(), safeCur, safeDur, false);
     }
 
@@ -9061,6 +9190,7 @@
       updateAutoPlayNextUI();
 
       document.getElementById('hudVideoTitle').textContent = item.title || 'Đang phát video';
+      updateHudResBadge('', false);
       updateMiniPlayerMeta();
       updateHudSaveDiscoverBtn();
       syncNativeBackgroundAudioConfig();
@@ -12302,7 +12432,7 @@
         ? function (v) { return Boolean(v); }
         : function (v) { return v && v.type !== 'local'; };
       const payload = {
-        version: '43',
+        version: '44',
         includesOfflineMedia: Boolean(includeLocalVideos),
         exportedAt: new Date().toISOString(),
         pin: state.pin,
@@ -12333,7 +12463,7 @@
       try {
         const payload = buildBackupPayload(false, null);
         const jsonStr = JSON.stringify(payload, null, 2);
-        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v43-backup.json', content: jsonStr })) {
+        if (isNativeApp() && postNativeMessage({ action: 'exportBackup', filename: 'kenh-be-xem-v44-backup.json', content: jsonStr })) {
           showToast('⬇ Đang mở bảng chia sẻ để lưu tệp .json!', 'success');
           return;
         }
@@ -12341,7 +12471,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'kenh-be-xem-v43-backup.json';
+        a.download = 'kenh-be-xem-v44-backup.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -12384,7 +12514,7 @@
         const payload = buildBackupPayload(true, localThumbsMap);
         const ok = postNativeMessage({
           action: 'exportFullZipBackup',
-          filename: 'kenh-be-xem-v43-full-backup.zip',
+          filename: 'kenh-be-xem-v44-full-backup.zip',
           backupJson: JSON.stringify(payload),
           mediaKeys: mediaKeys
         });
@@ -12644,7 +12774,7 @@
         document.documentElement.classList.add('is-native-app');
         if (isIpadNative()) document.documentElement.classList.add('is-ipad-native');
         const subEl = document.querySelector('#parentView .parent-header p');
-        if (subEl) subEl.textContent = 'Phiên bản v43 • Max độ phân giải (iPhone AVPlayer HD, iPad 2K & TV 4K)';
+        if (subEl) subEl.textContent = 'Phiên bản v44 • Native HD fMP4 (iPhone 1080p/2K), iPad 2K & TV 4K';
       }
       loadFsPreference();
       injectWebAppManifest();
