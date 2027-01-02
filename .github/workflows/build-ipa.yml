@@ -67,29 +67,29 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/tv.html"
-          rm -rf Payload KenhBeXem-v45.ipa
+          rm -rf Payload KenhBeXem-v46.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/KenhBeXem.app
           codesign --force --sign - --entitlements KenhBeXem/Entitlements.plist --timestamp=none Payload/KenhBeXem.app
-          zip -qry KenhBeXem-v45.ipa Payload
-          ls -lh KenhBeXem-v45.ipa
+          zip -qry KenhBeXem-v46.ipa Payload
+          ls -lh KenhBeXem-v46.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KenhBeXem-v45-IPA
-          path: KenhBeXem-v45.ipa
+          name: KenhBeXem-v46-IPA
+          path: KenhBeXem-v46.ipa
           retention-days: 30
 
       - name: Publish IPA to Releases (direct download on iPad)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v45-latest"
+          TAG="v46-latest"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" KenhBeXem-v45.ipa --clobber
+            gh release upload "$TAG" KenhBeXem-v46.ipa --clobber
           else
-            gh release create "$TAG" KenhBeXem-v45.ipa \
-              --title "Kênh Bé Xem v45 (iPad / iPhone XS Max / iPhone 7 Plus)" \
-              --notes "Bản v45 (6 nâng cấp đồng bộ cho iPhone 7 Plus, iPhone XS Max & iPad Pro): (1) Sửa triệt để lỗi khóa màn hình trực tiếp trong app bị tắt tiếng nền — đóng băng trạng thái đang phát tại sceneWillResignActive (kèm bảo vệ 1.5s khi iOS auto-pause sớm và phân biệt userPaused), đồng thời tách AVPlayerLayer theo chuẩn Apple QA1668 trước khi khóa màn hình; (2) Gộp công tắc phát tiếng nền — bỏ nút riêng của Kênh Của Bé, mặc định bật cho cả 2 kênh như Kênh Bố Mẹ (đồng hồ hẹn giờ của Bé vẫn đếm và tự tắt tiếng + khóa app đúng lúc hết giờ); (3) Sửa lỗi nút - / + âm lượng trên màn hình không đổi tiếng loa thật — điều khiển trực tiếp phần cứng qua AVSystemController (kèm dự phòng gắn tạm MPVolumeView 450ms rồi gỡ) giúp thay đổi âm lượng loa thật trên cả 3 máy và vẫn luôn hiện thanh Volume HUD hệ thống cho cả nút cứng lẫn nút trên màn hình; (4) Khi cắm HDMI xuất ra Tivi, thanh điều khiển luôn hiển thị cố định (không tự ẩn), rút HDMI tự khôi phục tự ẩn sau 3.5 giây; (5) Làm mượt cuộn cuối trang màn hình chính tải thêm Đề xuất — prefetch sớm bằng IntersectionObserver (1100px), rAF throttle, thẻ skeleton shimmer, giảm cooldown xuống 350ms, tự xoay seed khi trang kế tiếp rỗng, decoding='async' và CSS layout containment; (6) Thêm nút lên đầu / xuống cuối danh sách ngay trong thanh cuộn video của Player."
+            gh release create "$TAG" KenhBeXem-v46.ipa \
+              --title "Kênh Bé Xem v46 (iPad / iPhone XS Max / iPhone 7 Plus)" \
+              --notes "Bản v46: Thêm nút dấu 3 chấm dọc (⋮) kiểu YouTube ngay cạnh mỗi video ở cả Màn hình chính và Thanh cuộn video trong khung Player (áp dụng cho Tất cả, Video offline, Playlist, Kênh đã lưu và thẻ Đề xuất YouTube). Bấm ⋮ mở bảng chọn trượt từ đáy: (1) Với video ĐÃ LƯU — cho phép '➕ Thêm vào Playlist / Kho khác' (gắn/gỡ Playlist hoặc chép sang kho Bố Mẹ ↔ Bé) và '🗑️ Xóa video' (xóa sạch khỏi cả thẻ kênh/playlist đang chọn lẫn thẻ Tất cả; tự chuyển bài tiếp hoặc đóng Player nếu đang phát đúng video đó); (2) Với thẻ Đề xuất YouTube — cho phép '➕ Thêm vào danh sách / Playlist / Kênh' và '🚫 Ẩn khỏi đề xuất lần này'; (3) Bảo vệ an toàn: Kênh Bố Mẹ thao tác thẳng (có xác nhận khi xóa), Kênh Của Bé yêu cầu mã PIN Bố Mẹ ngay trên Player mà không làm văng video. Giữ nguyên toàn bộ nâng cấp v45 cho iPhone 7 Plus, iPhone XS Max và iPad Pro."
           fi
